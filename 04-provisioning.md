@@ -734,15 +734,26 @@ journalctl -u earlyoom -n 3    # "sending SIGTERM when mem avail <= 5.00% and sw
 
 ### Logs and CPU
 
+The journal must survive a reboot. A machine that hangs and is reset by hand leaves
+its only record of the minutes before the hang in the journal of the previous boot.
+Rocky Linux 10 creates no `/var/log/journal`, so journald's default (`Storage=auto`)
+keeps the journal in memory (`/run/log/journal`) and loses it at every reboot; the size
+and age limits below then never apply. `Storage=persistent` writes to disk on both
+distributions.
+
 ```sh
 mkdir -p /etc/systemd/journald.conf.d
 cat > /etc/systemd/journald.conf.d/60-onprem-ai.conf <<'EOF'
 [Journal]
+Storage=persistent
 SystemMaxUse=2G
 SystemMaxFileSize=100M
 MaxRetentionSec=30day
 EOF
+mkdir -p /var/log/journal
+systemd-tmpfiles --create --prefix /var/log/journal
 systemctl restart systemd-journald
+journalctl --flush                               # moves this boot's journal from /run to disk
 
 apt-get install -y tuned                         # Ubuntu 24.04
 dnf install -y tuned                             # Rocky Linux 10

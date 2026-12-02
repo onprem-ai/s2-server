@@ -124,11 +124,17 @@ sysctl --system >/dev/null
 mkdir -p /etc/systemd/journald.conf.d
 cat > /etc/systemd/journald.conf.d/60-onprem-ai.conf <<'X'
 [Journal]
+Storage=persistent
 SystemMaxUse=2G
 SystemMaxFileSize=100M
 MaxRetentionSec=30day
 X
+# Rocky Linux 10 creates no /var/log/journal: without it and Storage=persistent the
+# journal stays in /run and every reboot loses the record of what came before it.
+mkdir -p /var/log/journal
+systemd-tmpfiles --create --prefix /var/log/journal
 systemctl restart systemd-journald
+journalctl --flush
 dnf install -y tuned
 systemctl enable --now tuned && tuned-adm profile throughput-performance
 

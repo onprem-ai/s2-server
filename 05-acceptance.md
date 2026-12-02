@@ -90,6 +90,8 @@ grep -E '^(upgrade_type|apply_updates|reboot) *=' /etc/dnf/automatic.conf   # Ro
 apt-config dump APT::Periodic::Unattended-Upgrade         # Ubuntu 24.04: "1" (04 Phase 2)
 apt-config dump Unattended-Upgrade::Package-Blacklist | grep -c nvidia   # Ubuntu 24.04: 1 or more: GPU stack excluded
 getenforce                                                # Rocky Linux 10: Enforcing
+journalctl --list-boots | tail -2                         # two boots or more: the journal survived the reboot (04 Phase 4)
+journalctl --header | grep -m1 'File path'                # /var/log/journal/..., never /run/log/journal/...
 grep DynamicPowerManagement: /proc/driver/nvidia/params   # 0 (04 Phase 3)
 cat /proc/driver/nvidia/version                           # loaded module version ...
 nvidia-smi --query-gpu=driver_version --format=csv,noheader   # ... equals the userspace version

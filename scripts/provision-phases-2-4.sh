@@ -117,7 +117,7 @@ log "Phase 4: sysctl, journald, tuned"
 cat > /etc/sysctl.d/60-onprem-ai.conf <<'X'
 fs.inotify.max_user_instances = 1024
 fs.inotify.max_user_watches = 1048576
-vm.panic_on_oom = 1
+vm.panic_on_oom = 0
 kernel.panic = 10
 X
 sysctl --system >/dev/null

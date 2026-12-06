@@ -785,7 +785,9 @@ systemctl restart docker
 **Rocky Linux 10:** remove Podman first; Docker's own guide lists it as conflicting
 ([Docker, RHEL](https://docs.docker.com/engine/install/rhel/)). Docker's package does
 not start the daemon on its own. Accept Docker's signing key only when dnf shows the
-fingerprint `060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35`.
+fingerprint `060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35`. The same holds for
+NVIDIA's container toolkit repository: its key must have the fingerprint
+`C95B 321B 61E8 8C18 09C4 F759 DDCA E044 F796 ECB0`.
 
 ```sh
 dnf remove -y podman runc
@@ -799,6 +801,14 @@ systemctl enable --now docker
 
 dnf config-manager --add-repo \
   https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo
+# NVIDIA's key signs the repository metadata; dnf keeps it in its own keyring, so point the
+# repository at a local copy whose fingerprint was checked (rpm --import does not reach it).
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey -o /tmp/nvidia-container.gpg
+gpg --show-keys --with-colons /tmp/nvidia-container.gpg | awk -F: '/^fpr/{print $10; exit}' \
+  | grep -qx C95B321B61E88C1809C4F759DDCAE044F796ECB0 \
+  && install -m 0644 /tmp/nvidia-container.gpg /etc/pki/rpm-gpg/RPM-GPG-KEY-nvidia-container-toolkit \
+  && sed -i 's|^gpgkey=.*|gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-nvidia-container-toolkit|' \
+       /etc/yum.repos.d/nvidia-container-toolkit.repo
 dnf install -y nvidia-container-toolkit
 nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker

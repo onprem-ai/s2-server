@@ -182,10 +182,10 @@ The line stays through every later install and update: the installer keeps an
 existing configuration file, adds only the settings a release is missing, and never
 changes a setting it did not write. Only `onprem-ai-node uninstall` removes the file.
 
-`doctor` must report every GPU, the Docker verdict `AVAILABLE`, and the connection to
-the control plane. In the control plane, the machine shows under **Servers** as
-connected with its GPUs; run **Verify containers** from its menu once. The reason codes
-are in the debug guide **Inference Node Container Detection**.
+`doctor` must report every GPU, the connection to the control plane, and its container
+verification passed (the image, a container run, and the GPUs visible inside it). In
+the control plane, the machine shows under **Servers** as connected with its GPUs. The
+reason codes are in the debug guide **Inference Node Container Detection**.
 
 Then deploy one small model and one model that uses every GPU of the machine (on a
 multi-GPU machine, a tensor-parallel one). The first proves the container path, the

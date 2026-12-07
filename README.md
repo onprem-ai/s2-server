@@ -110,5 +110,6 @@ performed it, when.
   [04](04-provisioning.md) and [05](05-acceptance.md) as root scripts, in order.
 - [`hardware/`](hardware/): vendor manuals and datasheets, one folder per component.
 - [`options/`](options/): optional variants of the standard build, for example
-  [RAID 0 for compute-only nodes](options/raid0-compute-only.md).
+  [RAID 0 for compute-only nodes](options/raid0-compute-only.md),
+  [one GPU](options/one-gpu.md).
 - [`learnings/`](learnings/): the incident notes the specification cites as evidence.

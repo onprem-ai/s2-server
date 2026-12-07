@@ -957,7 +957,13 @@ is a deliberate change ([06](06-operations.md)), not a download of "latest".
 
 `/etc/fan2go/fan2go.yaml`. Take the platform name and the NVIDIA device names from
 `fan2go detect`; the device name holds the GPU's PCI bus (`nvidia-10DE2BB5-0100` is
-the GPU at `01:00.0`), so it stays the same across reboots.
+the GPU at `01:00.0`), so it stays the same across reboots. The example is the standard
+two-GPU S2: one sensor and one curve per GPU.
+[`provision-phase-6-fan2go-config.sh`](scripts/provision-phase-6-fan2go-config.sh)
+writes them for every NVIDIA GPU on the PCI bus, so with the
+[one-GPU option](options/one-gpu.md) only `gpu0_temp` and `gpu0_curve` remain. Run it
+again after a GPU is added or removed: fan2go stops its fan controllers (both GPU fans
+at full speed) while a configured GPU is missing.
 
 ```yaml
 # GPU airflow fans for passive GPUs.

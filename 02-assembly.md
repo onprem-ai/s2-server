@@ -20,6 +20,9 @@ The Ryzen 9000 gives 16 PCIe 5.0 lanes for the two x16 slots, shared with M.2_2
 | M.2_2 | Empty, always | | Shares lanes with PCIEX16(G5)_2 and the USB4 ports; a disk here drops GPU 1 to x4 |
 | M.2_3 or M.2_4 | NVMe disk 2 (RAID 1 member) | Gen4 x4 | Chipset |
 
+With one GPU ([option](options/one-gpu.md)) it goes in PCIEX16(G5)_1, which then runs
+at Gen5 x16; PCIEX16(G5)_2 stays empty.
+
 The two disks are one RAID 1 mirror ([04](04-provisioning.md) Phase 1). One on CPU
 lanes and one on chipset lanes is fine for a mirror: both run at Gen4 x4.
 | PCIEX16(G4) | IPMI Expansion Card | Gen3 x1 | Chipset |

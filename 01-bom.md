@@ -13,7 +13,7 @@ machine. [bom.csv](bom.csv) is the same list for ordering.
 | 2 | CPU | AMD Ryzen 9 9900X, 12 cores | 1 | - | 16 PCIe 5.0 lanes for the two GPU slots |
 | 3 | CPU cooler | Thermalright Peerless Assassin 120 Mini, black (air, 135 mm high, one 120 mm PWM fan) | 1 | - | Must hold the CPU below 95 C during a GPU burn (it reaches 84 to 85 C); fits the chassis's 137 mm cooler limit ([`hardware/cpu-cooler/`](hardware/cpu-cooler/)) |
 | 4 | RAM | 32 GB DDR5 module, non-ECC, any brand (64 GB in total) | 2 | Any | One module per channel; EXPO only after a memory test ([03](03-bring-up.md)). Tested: Kingston FURY Beast KF560C30-32 |
-| 5 | GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition (`10de:2bb5`), 96 GB, passive | 2 | - | No fans of its own: needs items 9 and 17. 267 mm long, 111 mm high, dual slot |
+| 5 | GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition (`10de:2bb5`), 96 GB, passive | 2 | - | 1 with the [one-GPU option](options/one-gpu.md). No fans of its own: needs items 9 and 17. 267 mm long, 111 mm high, dual slot |
 | 6 | NVMe disk 1 | WD_BLACK SN7100 2 TB NVMe by Sandisk (PCIe Gen4 x4, M.2 2280, TLC, 1200 TBW, 5-year warranty) | 1 | WDS200T4X0E | Goes in M.2_1. RAID 1 mirror with item 7: 2 TB usable for system, weights and images |
 | 7 | NVMe disk 2 | WD_BLACK SN7100 2 TB NVMe by Sandisk (same as item 6) | 1 | WDS200T4X0E | Goes in M.2_3 or M.2_4, never M.2_2 ([slot plan](02-assembly.md#slot-plan)). Same model and size as item 6 |
 | 8 | Chassis | SilverStone RM4A (4U rackmount) | 1 | SST-RM4A | Fan positions: 3x 120 mm front, 2x 80 mm rear (item 18). Limits: GPU 424 mm long, 113 mm high; CPU cooler 137 mm; PSU 255 mm ([`hardware/chassis/`](hardware/chassis/)) |

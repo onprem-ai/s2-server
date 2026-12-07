@@ -116,7 +116,7 @@ chk "clock synchronized" '[ "$(timedatectl show -p NTPSynchronized --value)" = y
 if [ $ROCKY = 1 ]; then info "firewall services" "$(firewall-cmd --list-services)"; else info "firewall" "$(ufw status | head -1)"; fi
 info "Cockpit" "$(systemctl is-active cockpit.socket 2>/dev/null)"
 chk "boots without desktop" '[ "$(systemctl get-default)" = multi-user.target ]' "$(systemctl get-default)"
-chk "sysctl panic_on_oom, panic" '[ "$(sysctl -n vm.panic_on_oom)" = 1 ] && [ "$(sysctl -n kernel.panic)" = 10 ]' ""
+chk "sysctl panic_on_oom 0, panic 10" '[ "$(sysctl -n vm.panic_on_oom)" = 0 ] && [ "$(sysctl -n kernel.panic)" = 10 ]' "panic_on_oom $(sysctl -n vm.panic_on_oom), panic $(sysctl -n kernel.panic)"
 chk "tuned throughput-performance" 'tuned-adm active | grep -q throughput-performance' ""
 
 DA=$(docker version --format '{{.Server.APIVersion}}' 2>/dev/null)

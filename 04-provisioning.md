@@ -679,18 +679,22 @@ cat > /etc/sysctl.d/60-onprem-ai.conf <<'EOF'
 # (learnings/260227-cadvisor-inotify-exhaustion.md).
 fs.inotify.max_user_instances = 1024
 fs.inotify.max_user_watches = 1048576
-# A host-wide out-of-memory can hang the machine. Panic and reboot instead: a reboot
-# is recoverable, a hang needs a person. Container memory limits are cgroup limits
-# and are not affected.
-vm.panic_on_oom = 1
+# A host-wide out-of-memory ends the largest process (the out-of-memory killer), and
+# the machine stays up. Never panic instead: the software that filled the memory starts
+# again after the reboot, and the machine reboots in a loop
+# (learnings/261116-panic-on-oom-reboot-loop.md).
+vm.panic_on_oom = 0
+# A real kernel panic reboots after 10 seconds instead of stopping at the panic screen.
 kernel.panic = 10
 EOF
 sysctl --system
 ```
 
-`kernel.panic = 10` is the needed second half: `vm.panic_on_oom` alone stops the
-machine at the panic screen. These two settings do not cover a reclaim thrash
-where no out-of-memory event ever fires
+`vm.panic_on_oom = 0` is the kernel's default, written down so that nobody sets it to 1:
+a panic on out-of-memory turned one model that did not fit into a reboot every few
+minutes ([261116](learnings/261116-panic-on-oom-reboot-loop.md)). The out-of-memory
+killer ends the process, and the software that started it sees why. Neither setting
+covers a reclaim thrash where no out-of-memory event ever fires
 ([260925](learnings/260925-host-test-memory-exhaustion-thrash-crash.md)); what
 prevents that is running nothing heavy on the host outside containers, and a memory
 limit on every container.

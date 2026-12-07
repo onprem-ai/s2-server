@@ -189,6 +189,9 @@ Rocky Linux 10, as a script: `bash ~/s2-scripts/run.sh debug-tools`
   the minutes before it are on disk: how a host-wide memory thrash was diagnosed
   ([260925](learnings/260925-host-test-memory-exhaustion-thrash-crash.md),
   "Diagnosis with atop"). `sysstat` (`sar`) keeps a lighter 10-minute history.
+  atop gets `Restart=on-failure`: it can exit at its first sample during boot, and its
+  own unit never starts it again
+  ([261207](learnings/261207-atop-exits-at-boot-threads-procs.md)).
 - `htop`, `nvtop` (GPUs), `iotop` (disk per process; Rocky Linux's package is `iotop-c`) for looking live; `lsof`,
   `strace`, `tcpdump`, `ethtool`, `nvme-cli`, `smartmontools` for digging.
 
@@ -210,6 +213,9 @@ dnf install -y epel-release && dnf install -y tmux ipmitool atop sysstat htop nv
 apt-get install -y tmux ipmitool atop sysstat htop nvtop iotop \
   lsof strace tcpdump ethtool nvme-cli smartmontools        # Ubuntu 24.04
 # atop: LOGINTERVAL=30, LOGGENERATIONS=28 in /etc/sysconfig/atop (Ubuntu: /etc/default/atop)
+mkdir -p /etc/systemd/system/atop.service.d       # start atop again when it exits (261207)
+printf '[Service]\nRestart=on-failure\nRestartSec=10s\n' > /etc/systemd/system/atop.service.d/10-restart.conf
+systemctl daemon-reload
 systemctl enable --now atop sysstat
 # as ops: scroll with the mouse wheel, keep a long history
 printf 'set -g mouse on\nset -g history-limit 50000\n' > /home/ops/.tmux.conf

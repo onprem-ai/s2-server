@@ -111,7 +111,7 @@ NB=$(journalctl --list-boots --no-pager 2>/dev/null | grep -c '^ *-\?[0-9]')
 chk "journal on disk (survives reboot)" '[ -d /var/log/journal ] && journalctl --header 2>/dev/null | grep -q "File path: /var/log/journal/"' "$(journalctl --header 2>/dev/null | awk '/File path:/{print $3; exit}')"
 chk "journal holds the previous boot" '[ "$NB" -ge 2 ]' "$NB boots recorded (run after the reboot of section 2)"
 chk "atop recording (30 s, after a crash)" '[ "$(systemctl is-active atop)" = active ] && ls /var/log/atop/atop_* >/dev/null 2>&1' "$(systemctl is-active atop 2>/dev/null)"
-for t in htop nvtop iotop-c sar tmux; do chk "tool $t" 'command -v $t >/dev/null' ""; done
+for t in htop nvtop iotop sar tmux; do chk "tool $t" 'command -v $t >/dev/null' ""; done
 chk "clock synchronized" '[ "$(timedatectl show -p NTPSynchronized --value)" = yes ]' ""
 if [ $ROCKY = 1 ]; then info "firewall services" "$(firewall-cmd --list-services)"; else info "firewall" "$(ufw status | head -1)"; fi
 info "Cockpit" "$(systemctl is-active cockpit.socket 2>/dev/null)"

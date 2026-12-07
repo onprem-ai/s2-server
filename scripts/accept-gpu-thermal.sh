@@ -16,7 +16,7 @@ echo "time,gpu,temp_c,power_w,clock_mhz,throttle,fan4_rpm,fan6_rpm,pwm4" > "$LOG
       | sed "s/^/$(date +%T),/; s/$/,$f4,$f6,$p4/" >> "$LOG"
     sleep 10
   done ) & MON=$!
-trap 'kill $MON 2>/dev/null' EXIT
+trap 'kill $MON 2>/dev/null || true' EXIT
 BURN=$(docker run --rm --gpus all --entrypoint /app/gpu_burn gpu-burn:local -tc $((MIN*60)) 2>&1 | grep -vE '^\s*[0-9.]+%  proc' | tail -15); echo "$BURN"
 echo "=== cooldown 90 s"; sleep 90
 kill $MON

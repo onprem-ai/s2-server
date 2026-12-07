@@ -41,18 +41,11 @@ DIR = p+i+n+u+g+acl+selinux+xattrs
 !/etc/aide\.conf\.dist$
 !/boot/grub2/grubenv$
 !/usr/src/kernels/.*/\.cache
+!/usr/lib/sysimage/rpm/rpmdb\.sqlite-(shm|wal)$
 X
 CHANGED=1; cmp -s "$NEWCONF" /etc/aide.conf && CHANGED=0
 install -m 0600 "$NEWCONF" /etc/aide.conf; rm -f "$NEWCONF"
 aide --config-check
-
-# Baseline: once. A changed system after a planned update gets a new baseline with
-# `aide-accept` (below), never automatically.
-if [ ! -f /var/lib/aide/aide.db.gz ] || [ "$CHANGED" = 1 ]; then
-  echo "=== creating the baseline (a few minutes)"
-  aide --init >/dev/null
-  mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
-fi
 
 install -d -m 0700 /var/log/aide
 cat > /usr/local/sbin/aide-nightly <<X
@@ -100,7 +93,16 @@ WantedBy=timers.target
 X
 systemctl daemon-reload
 systemctl enable --now aide-check.timer
-systemctl list-timers aide-check.timer --no-pager | head -2
+systemctl list-timers aide-check.timer --no-pager --no-legend
+
+# Baseline: once, after the check's own files above exist, so the first check finds
+# nothing. A changed system after a planned update gets a new baseline with
+# `aide-accept`, never automatically.
+if [ ! -f /var/lib/aide/aide.db.gz ] || [ "$CHANGED" = 1 ]; then
+  echo "=== creating the baseline (a few minutes)"
+  aide --init >/dev/null
+  mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+fi
 
 echo "=== first check now"
 /usr/local/sbin/aide-nightly

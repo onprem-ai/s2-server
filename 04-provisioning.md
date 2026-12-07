@@ -189,7 +189,7 @@ Rocky Linux 10, as a script: `bash ~/s2-scripts/run.sh debug-tools`
   the minutes before it are on disk: how a host-wide memory thrash was diagnosed
   ([260925](learnings/260925-host-test-memory-exhaustion-thrash-crash.md),
   "Diagnosis with atop"). `sysstat` (`sar`) keeps a lighter 10-minute history.
-- `htop`, `nvtop` (GPUs), `iotop-c` (disk per process) for looking live; `lsof`,
+- `htop`, `nvtop` (GPUs), `iotop` (disk per process; Rocky Linux's package is `iotop-c`) for looking live; `lsof`,
   `strace`, `tcpdump`, `ethtool`, `nvme-cli`, `smartmontools` for digging.
 
 Also `tmux` and `ipmitool`:

@@ -43,10 +43,12 @@ TODO, to be completed on the first S2 machine:
 - [ ] IPv6 off on the card (web console, Settings, network settings). The card is
       managed over IPv4 only; with IPv6 on, it can take an IPv6 address by itself that
       nobody watches or filters.
-- [ ] Both accounts have new passwords ([02](02-assembly.md), step 9): log in as
-      `admin` and as `Administrator` with the new ones, and check that `admin` / `admin`
-      and `Administrator` / `superuser` are refused. Record where the passwords are
-      kept (password manager entry name, never in this repository).
+- [ ] Both accounts have new passwords ([02](02-assembly.md), step 9):
+      [`scripts/bmc-set-passwords.sh`](scripts/bmc-set-passwords.sh) sets and checks
+      them, and can be run again at any time as the check. By hand: log in as `admin`
+      and as `Administrator` with the new ones, and check that `admin` / `admin` and
+      `Administrator` / `superuser` are refused. Record where the passwords are kept
+      (password manager entry name, never in this repository).
 - [ ] Decide whether `admin` stays enabled or is disabled once `Administrator` has a
       new password.
 - [ ] Turn off what is not used: unused services, IPMI over LAN cipher suite 0 and

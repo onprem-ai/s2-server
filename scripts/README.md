@@ -40,5 +40,12 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | 8 | `accept-short.sh` | [05](../05-acceptance.md) disk health and a short run of every long test | About 3 minutes |
 | 9 | `accept-long.sh` | [05](../05-acceptance.md) memory, disks, GPU stability | No: hours, unattended |
 
+One script runs on the **operator's computer** instead (macOS or Linux), before the
+machine has an operating system:
+
+| Script | Runbook | Attended? |
+|---|---|---|
+| `bmc-set-passwords.sh <bmc address> <host name> --op-vault <vault>` | [02](../02-assembly.md) IPMI and power test, steps 3 to 5: new random passwords for both IPMI card accounts, stored in the password manager first, never shown to a person or an AI agent | Short |
+
 Hands-on tests (power loss, BMC power cycle, network failover) have no script: they
 need a person at the machine.

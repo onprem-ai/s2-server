@@ -60,8 +60,8 @@ placeholders); take it from the box.
 | Item | Value |
 |---|---|
 | BMC URL | |
-| BMC accounts | `Administrator`: password entry ___; `admin`: password entry ___ / disabled |
-| OS admin user | , password / SSH key entry ___ |
+| BMC accounts | `Administrator`: password entry ___; `admin`: password entry ___ / disabled ([credentials.md](credentials.md): `<host name> - IPMI`) |
+| OS admin user | , password / SSH key entry ___ ([credentials.md](credentials.md): `<host name> - ops sudo`) |
 
 ## Versions
 

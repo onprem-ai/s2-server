@@ -182,7 +182,9 @@ there to see each start.
    that runs the script. `--op-vault` uses the 1Password CLI; with another password
    manager leave it out: the script then stops, you store the two files by hand, and
    run it again with `--stored`. The entry name (`<host name> - IPMI`) goes in the
-   [machine record](machine-record.md); never the password itself.
+   [machine record](machine-record.md); never the password itself. The rules behind
+   it, and the OS administrator's password made the same way:
+   [credentials.md](credentials.md).
 4. **By hand instead (browser):** open `https://<bmc address>`, user `admin`, password
    `admin`. The card asks for a new password right away. Have the password manager
    open and store it there before you confirm it. **8 to 16 characters, no spaces.**

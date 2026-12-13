@@ -55,7 +55,13 @@ and GPU failures are in [06 Operations](06-operations.md).
   - User **`ops`** as an administrator (Rocky Linux 10: "Make this user
     administrator", group `wheel`; Ubuntu 24.04: the installer's user has `sudo`), with
     its final long password from the password manager (see "SSH access" below). `sudo`
-    asks for this same password: there is no separate root password.
+    asks for this same password: there is no separate root password. Make and store
+    it before the install, on the operator's computer, without anyone seeing it
+    ([credentials.md](credentials.md)):
+
+    ```sh
+    bash scripts/ops-password.sh <host name> --op-vault <vault>   # entry "<host name> - ops sudo"
+    ```
   - The host name `ain-xxxxx` (see below), so the machine never runs as
     `localhost.localdomain`.
 - Every step after the install logs in as `ops` over SSH with a key and works as root
@@ -74,7 +80,8 @@ and GPU failures are in [06 Operations](06-operations.md).
   `sudo -i`.
 
   - **Default: long password.** `ops` gets a long, unique password (at least 16
-    random characters, kept in the password manager). It is needed for `sudo` and at
+    random characters, kept in the password manager;
+    [`scripts/ops-password.sh`](scripts/ops-password.sh) makes one of 24). It is needed for `sudo` and at
     the console anyway, and it keeps a way in when no key is at hand. Password login
     over SSH stays on, so anyone on the network can keep guessing that password: a
     short or reused one is not acceptable.

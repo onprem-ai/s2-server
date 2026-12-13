@@ -31,11 +31,13 @@ and GPU failures are in [06 Operations](06-operations.md).
 - **Ubuntu 24.04:** Ubuntu Server 24.04 LTS, minimal install, OpenSSH server on. Do
   not select Docker or any other snap in the installer. Docker as a snap is not
   supported: its sandbox cannot see `/var/lib/onprem-ai`, where the model weights live.
-- **Rocky Linux 10:** the "Minimal Install" or "Server" environment, without the
-  "Container Management" group (it brings Podman, which Phase 5 removes). No desktop
+- **Rocky Linux 10:** installed **unattended from the kickstart in this repository**
+  (see "Rocky Linux 10: the unattended install" below), never by choosing in the
+  installer's screens. The kickstart installs "Minimal Install": no "Container
+  Management" group (it brings Podman, which Phase 5 removes) and no desktop
   ("Server with GUI", "Workstation"): a desktop blanks and locks the screen, and through
   the remote console every typed command then lands in the lock screen's password
-  field, and it holds RAM the models could use. Keep SELinux enforcing: the inference
+  field, and it holds RAM the models could use. SELinux stays enforcing: the inference
   node is built and verified for it (Phase 5).
 
   Already installed with a desktop: switch it off, keep the packages. The machine then
@@ -47,8 +49,9 @@ and GPU failures are in [06 Operations](06-operations.md).
   systemctl isolate multi-user.target        # stop it now, no reboot
   systemctl get-default                      # multi-user.target
   ```
-- In the installer, in this order:
-  - **Root account: disabled** (Rocky Linux 10, "Root Account" screen; Ubuntu 24.04 has
+- What the install sets, on every machine (Rocky Linux 10: the kickstart does all of
+  it; Ubuntu 24.04: in the installer, in this order):
+  - **Root account: disabled** (Rocky Linux 10: the kickstart locks it; Ubuntu 24.04 has
     none). No root password, and never tick "Allow root SSH login with password":
     that writes `/etc/ssh/sshd_config.d/01-permitrootlogin.conf` with
     `PermitRootLogin yes`, which overrides later settings (see "SSH access" below).
@@ -62,11 +65,15 @@ and GPU failures are in [06 Operations](06-operations.md).
     ```sh
     bash scripts/ops-password.sh <host name> --op-vault <vault>   # entry "<host name> - ops sudo"
     ```
+
+    The kickstart takes the password from that file as a hash; nobody types it into
+    the installer.
   - The host name `ain-xxxxx` (see below), so the machine never runs as
     `localhost.localdomain`.
 - Every step after the install logs in as `ops` over SSH with a key and works as root
-  with `sudo -i`. After the first boot, add the operator's key from the machine that
-  runs the install, then check it:
+  with `sudo -i`. Rocky Linux 10: give the operator's public key to the kickstart
+  (`--ssh-key`), and only the check below is left. Otherwise, after the first boot,
+  add the key from the machine that runs the install, then check it:
 
   ```sh
   ssh-copy-id -i ~/.ssh/id_ed25519.pub ops@<host address>   # asks once for ops's password
@@ -107,9 +114,10 @@ and GPU failures are in [06 Operations](06-operations.md).
   sshd -T | grep -iE '^(permitrootlogin|passwordauthentication) '   # no; yes (default) or no (key only)
   ```
 
-  Rocky Linux 10 also opens its browser admin console (Cockpit, port 9090, announced in
-  the SSH login banner). Nothing here uses it: turn it off now (also in Phase 7,
-  "Firewall and time"):
+  A Rocky Linux 10 installed by hand with the "Server" environment also opens its
+  browser admin console (Cockpit, port 9090, announced in the SSH login banner); the
+  kickstart's "Minimal Install" has none. Nothing here uses it: turn it off (also in
+  Phase 7, "Firewall and time"):
 
   ```sh
   systemctl disable --now cockpit.socket
@@ -137,7 +145,9 @@ and GPU failures are in [06 Operations](06-operations.md).
   Exception, for compute-only nodes that store nothing that cannot be downloaded again:
   [RAID 0 option](options/raid0-compute-only.md).
 
-  Layout, the same on both disks (set it in the installer's custom partitioning):
+  Layout, the same on both disks (Rocky Linux 10: the kickstart creates it,
+  [scripts/kickstart/storage-raid1.ks](scripts/kickstart/storage-raid1.ks); Ubuntu 24.04:
+  set it in the installer's custom partitioning):
 
   | Partition | Size | On both disks | Holds |
   |---|---|---|---|
@@ -146,8 +156,9 @@ and GPU failures are in [06 Operations](06-operations.md).
   | Rest | All the rest | RAID 1 | `/` (ext4 or XFS), on LVM if wanted |
 
   A boot loader on both disks is the point: with the ESP on one disk only, the machine
-  runs on after that disk fails but does not boot again. Pick the two NVMe disks by
-  model and size in the installer.
+  runs on after that disk fails but does not boot again. The kickstart uses the two
+  NVMe disks and stops before writing anything when it does not find exactly two of
+  equal size; in the Ubuntu installer, pick them by model and size.
 
   The model weights and the model images are the largest things on the machine, often
   several hundred gigabytes each:
@@ -179,11 +190,130 @@ and GPU failures are in [06 Operations](06-operations.md).
   health checks must read `/proc/mdstat`.
 
   The IPMI card adds disks of its own: its virtual media show up as `sda` ("Virtual
-  HDisk0", 0 bytes) and `sr0` ("Virtual CDROM0"). In the installer, pick the two NVMe
-  disks by model and size, never `sda`; in scripts and `/etc/fstab`, name disks by
+  HDisk0", 0 bytes) and `sr0` ("Virtual CDROM0"). The kickstart ignores every disk but
+  the two NVMe disks; in an installer, pick the two NVMe disks by model and size, never
+  `sda`; in scripts and `/etc/fstab`, name disks by
   `/dev/disk/by-id/` or UUID, not `sda`/`nvme0n1`.
 - Swap: keep what the installer creates (Rocky Linux 10: a swap volume sized from the
   RAM; Ubuntu 24.04: a swap file). Check after the first boot with `swapon --show`.
+
+### Rocky Linux 10: the unattended install
+
+Every S2 gets the same installation: one kickstart template in this repository,
+[scripts/kickstart/rocky10.ks.in](scripts/kickstart/rocky10.ks.in), decides the disks,
+the layout, the accounts and the packages. A script fills in what differs per machine
+(host name, password hash, SSH key) and nothing else. Nobody chooses anything in the
+installer's screens, so two machines cannot end up installed in two ways. To change the
+install, change the template (pull request, then a test install), never a filled file
+and never one machine.
+
+**Needed:** the machine brought up ([03](03-bring-up.md): BIOS settings, remote console
+through the IPMI card), a network cable in one of its two ports with DHCP and a way to
+the internet (the packages are downloaded during the install), a USB stick with the
+Rocky Linux 10 "Boot" image (about 1 GB) or the "DVD" image, and the operator's
+computer in the same network.
+
+1. **Password**, on the operator's computer, if not made yet:
+
+   ```sh
+   bash scripts/ops-password.sh <host name> --op-vault <vault>
+   ```
+
+2. **Kickstart**, on the operator's computer. `--release` is the release the stick
+   shows in its boot menu ("Install Rocky Linux 10.x"); `--serve` is this computer's
+   own address in the S2's network:
+
+   ```sh
+   bash scripts/os-kickstart.sh <host name> --release 10.x \
+     --ssh-key ~/.ssh/id_ed25519.pub --timezone <zone> --serve <operator address>
+   ```
+
+   For a compute-only node add `--raid0` ([RAID 0 option](options/raid0-compute-only.md)).
+   The script prints the line for step 4, then waits and serves the file. It stops with
+   a clear message when the password file is missing or when it finds no package source
+   for that release.
+
+3. **Boot the stick.** Restart the machine and press F8 during the start screen for the
+   board's boot menu; choose the stick's **UEFI** entry ("UEFI: ..., Partition 2"), not
+   its entry without "UEFI" and not a disk.
+
+4. **Give the installer the kickstart.** In the stick's menu select "Install Rocky Linux
+   10.x" (not "Test this media"), press `e`, go to the end of the line that starts with
+   `linuxefi` (Down, Down, End) and type, after a space, the line the script printed:
+
+   ```
+   inst.ks=http://<operator address>:8017/ks.cfg ip=dhcp
+   ```
+
+   Read the whole line once more on the screen (the remote console types on a US
+   keyboard layout), then press Ctrl+X.
+
+5. **Wait.** The install runs by itself, about 10 minutes with a fast internet
+   connection, and the machine restarts into Rocky Linux and shows `<host name> login:`.
+   The script's window shows a line when the installer fetches the file. **Both NVMe
+   disks are erased.** When it stops instead, the screen says why:
+
+   | It shows | Cause | Do |
+   |---|---|---|
+   | A `%pre` script error | Not exactly two NVMe disks of equal size | Check the disks ([02](02-assembly.md)); the message is in `/tmp/s2-kickstart-pre.log` (Alt+Tab to the shell) |
+   | A question or a menu ("Installation source", "Software selection") | The installer could not use the kickstart's answer for it, most often the package source: no internet, or a wrong `--release` | Fix the cause and start again from step 3; do not answer by hand |
+   | "Checking storage configuration..." for minutes | As above: no package source | As above |
+   | Nothing fetched in the script's window | Typing mistake in the `inst.ks=` line, or the operator's computer blocks the port | Start again from step 3 |
+
+6. **Check the result**, before Phase 2. Stop the script (Ctrl+C), delete the filled
+   file (it holds the password hash), copy the scripts to the machine and run the
+   install check in the shared session ([AGENTS.md](AGENTS.md)):
+
+   ```sh
+   rm -r ~/.local/state/s2-bringup/<host name>/kickstart                 # operator's computer
+   scp -r scripts ops@<host address>:s2-scripts                          # operator's computer
+   bash ~/s2-scripts/run.sh os-install-check                             # on the machine
+   ```
+
+   Every line must say `PASS`; a `FAIL` names what differs. `INFO
+   NetworkManager-wait-online  failed` is expected until Phase 7: the installer's
+   profile of the IPMI card's USB link tries DHCP at every boot ("The IPMI card's USB
+   link"). The install leaves its own record in
+   `/etc/onprem-ai/os-install` (method, template, repository version, layout, release,
+   date): copy it into the [machine record](machine-record.md).
+
+The installer puts the new system first in the boot order by itself; the stick can stay
+plugged in or go to the next machine.
+
+What the kickstart sets, for reference:
+
+| Item | Value |
+|---|---|
+| Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest) |
+| Disks | The two NVMe disks only; RAID 1 as in the table above, or RAID 0 with `--raid0` |
+| Volumes | LVM group `rl`: `/` (XFS, all the space) and swap (sized from the RAM) |
+| Accounts | root locked; `ops` in `wheel` with the password from the password manager and the given SSH key |
+| Network | DHCP on the port that reached the operator's computer; host name set |
+| Other | SELinux enforcing, firewall on with only SSH open (the Cockpit entry removed), time zone as given (default UTC), hardware clock in UTC, US keyboard |
+
+Pitfalls, all seen on this hardware:
+
+- **Empty disks and the boot order.** With the BIOS's CSM on ([03](03-bring-up.md)) and
+  nothing installed, a plain restart tries the first NVMe disk in legacy mode and stays
+  on a black screen with a blinking cursor. Nothing is broken: use the boot menu (F8).
+- **A stick of a superseded release.** Its default package mirrors answer "not found"
+  once a newer 10.x exists, and an installer without a package source waits without
+  saying why. `os-kickstart.sh` therefore names the release's own tree (the vault for
+  an older one). Phase 2 updates the installed system to the newest release anyway.
+- **More than one network link.** The IPMI card's USB network link (and any USB console
+  adapter) reports a link like a real port. The kickstart therefore names the port the
+  kickstart file came through, by its MAC address, not "the first port with a link".
+- **Board clock far off.** A clock hours wrong is stepped by the installer's time
+  synchronization during start-up. The install copes; the installed system keeps the
+  hardware clock in UTC.
+
+By hand, only where the unattended install cannot be used (no DHCP, no operator's
+computer in the network): the same choices in the installer's screens ("Minimal
+Install"; root account disabled; user `ops` as administrator; host name; custom
+partitioning with the layout above, picking for each mount point the device type and
+"RAID Level"). Then run the same `os-install-check`: it reports the missing install
+record as a `FAIL` on purpose, to be noted in the machine record as "installed by
+hand".
 
 ### Admin tools
 

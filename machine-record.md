@@ -70,6 +70,7 @@ placeholders); take it from the box.
 | BIOS | |
 | BMC firmware | |
 | OS, kernel | |
+| OS install (`cat /etc/onprem-ai/os-install`: method, repository version, layout, release, date; "by hand" if the file is missing) | |
 | NVIDIA driver | |
 | Docker, NVIDIA Container Toolkit | |
 | fan2go | |

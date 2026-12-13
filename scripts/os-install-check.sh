@@ -47,6 +47,7 @@ chk "SELinux enforcing" '[ "$(getenforce)" = Enforcing ]' "$(getenforce)"
 chk "firewalld running" '[ "$(systemctl is-active firewalld)" = active ]' "$(systemctl is-active firewalld)"
 S=$(firewall-cmd --list-services 2>/dev/null)
 chk "firewall allows ssh" '[[ " $S " == *" ssh "* ]]' "services: $S"
+chk "firewall: Cockpit port not open" '[[ " $S " != *" cockpit "* ]]' "services: $S"
 chk "sshd running" '[ "$(systemctl is-active sshd)" = active ]' "$(systemctl is-active sshd)"
 chk "no desktop (text login)" '[ "$(systemctl get-default)" = multi-user.target ]' "$(systemctl get-default)"
 X=$(rpm -q gdm gnome-shell cockpit podman 2>/dev/null | grep -v 'not installed' | tr '\n' ' ')
@@ -58,12 +59,16 @@ info "time zone" "$(timedatectl show -p Timezone --value)"
 N=$(lsblk -dno NAME,TYPE | awk '$2 == "disk" && $1 ~ /^nvme/' | wc -l)
 chk "two NVMe disks" '[ "$N" = 2 ]' "$N"
 src() { findmnt -no SOURCE "$1" 2>/dev/null; }
-level() { # RAID level under a mount point's device, or "none"
+md() { # the md array under a mount point's device, or nothing
+  lsblk -sno KNAME,TYPE "$(src "$1")" 2>/dev/null | awk '$2 ~ /^raid/ {print $1; exit}'; }
+level() { # RAID level under a mount point, or "none"
   local d; d=$(src "$1"); [ -n "$d" ] || { echo "not mounted"; return; }
-  lsblk -sno TYPE "$d" 2>/dev/null | grep -m1 '^raid' || echo none; }
-gib() { lsblk -bno SIZE "$(src "$1")" 2>/dev/null | head -1 | awk '{printf "%.1f", $1/1073741824}'; }
-members() { # NVMe disks under a mount point
-  lsblk -sno NAME,TYPE "$(src "$1")" 2>/dev/null | awk '$2 == "disk" {gsub(/[^a-z0-9]/, "", $1); print $1}' | sort -u | tr '\n' ' '; }
+  local a; a=$(md "$1"); if [ -n "$a" ]; then cat "/sys/block/$a/md/level"; else echo none; fi; }
+gib() { lsblk -bdno SIZE "$(src "$1")" 2>/dev/null | awk '{printf "%.1f", $1/1073741824}'; }
+members() { # the disks under a mount point: the array's members, or the partition's disk
+  local a p; a=$(md "$1")
+  if [ -n "$a" ]; then for p in /sys/block/"$a"/slaves/*; do lsblk -dno PKNAME "/dev/${p##*/}"; done
+  else lsblk -sno KNAME,TYPE "$(src "$1")" 2>/dev/null | awk '$2 == "disk" {print $1}'; fi | sort -u | tr '\n' ' '; }
 info "layout expected" "$LAYOUT"
 if [ "$LAYOUT" = raid0 ]; then
   chk "/ on RAID 0" '[ "$(level /)" = raid0 ]' "$(level /)"
@@ -89,12 +94,13 @@ SW=$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | tr '\n' ' ')
 chk "swap active" '[ -n "$SW" ]' "$SW"
 info "array list" "$(awk '/^md/{print $1": "$4}' /proc/mdstat | tr '\n' ' ')"
 
-# Units that failed at start. Until Phase 7 sets up the network, NetworkManager-wait-online
-# fails: the ports without a cable and the IPMI card's USB link never get an address.
+# Units that failed at start. Until Phase 7 ("The IPMI card's USB link") gives the card's
+# USB network link a fixed address, the installer's profile tries DHCP on it at every
+# boot and NetworkManager-wait-online gives up after a minute: expected at this point.
 F=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
 OTHER=$(tr ' ' '\n' <<<"$F" | grep -v -e '^$' -e '^NetworkManager-wait-online.service$' | tr '\n' ' ')
 chk "no failed units" '[ -z "$OTHER" ]' "$OTHER"
-[[ " $F " == *" NetworkManager-wait-online.service "* ]] && info "NetworkManager-wait-online" "failed: expected before Phase 7 (network)"
+[[ " $F " == *" NetworkManager-wait-online.service "* ]] && info "NetworkManager-wait-online" "failed: expected before Phase 7 (the IPMI card's USB link waits for DHCP)"
 
 echo; echo "os-install-check: $fail FAIL"
 exit $fail

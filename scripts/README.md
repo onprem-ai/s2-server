@@ -28,7 +28,8 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 
 | Order | Script | Runbook | Attended? |
 |---|---|---|---|
-| 0 | `provision-debug-tools.sh` (`run.sh debug-tools`) | [04](../04-provisioning.md) Phase 1, "Admin tools": tmux, atop recording, htop, nvtop, ... | Short |
+| 0a | `os-install-check.sh` (`run.sh os-install-check`) | [04](../04-provisioning.md) Phase 1, "The unattended install", step 6: the installed system is what the kickstart installs (accounts, layout, no desktop) | Short: PASS/FAIL list |
+| 0b | `provision-debug-tools.sh` (`run.sh debug-tools`) | [04](../04-provisioning.md) Phase 1, "Admin tools": tmux, atop recording, htop, nvtop, ... | Short |
 | 1 | `provision-phases-2-4.sh` | [04](../04-provisioning.md) Phases 2 to 4: updates, inventory, NVIDIA driver, kernel parameters | Yes: may stop for a reboot (new kernel); Secure Boot must be off ([03](../03-bring-up.md)) |
 | 2 | reboot | | |
 | 3 | `provision-phase-5.sh` | [04](../04-provisioning.md) Phase 5: Docker, NVIDIA Container Toolkit | Short |
@@ -40,14 +41,16 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | 8 | `accept-short.sh` | [05](../05-acceptance.md) disk health and a short run of every long test | About 3 minutes |
 | 9 | `accept-long.sh` | [05](../05-acceptance.md) memory, disks, GPU stability | No: hours, unattended |
 
-Two scripts run on the **operator's computer** instead (macOS or Linux), before the
-machine has an operating system. Both make a machine's passwords without showing them
-([credentials.md](../credentials.md)):
+Three scripts run on the **operator's computer** instead (macOS or Linux), before the
+machine has an operating system. The first two make a machine's passwords without
+showing them ([credentials.md](../credentials.md)); the third installs the operating
+system from the template in `kickstart/`:
 
 | Script | Runbook | Attended? |
 |---|---|---|
 | `bmc-set-passwords.sh <bmc address> <host name> --op-vault <vault>` | [02](../02-assembly.md) IPMI and power test, steps 3 to 5: new random passwords for both IPMI card accounts, stored in the password manager first, never shown to a person or an AI agent | Short |
 | `ops-password.sh <host name> --op-vault <vault>` | [04](../04-provisioning.md) Phase 1: the random password of the OS administrator `ops` (console and `sudo`), generated and stored before the install. Touches no machine | Short |
+| `os-kickstart.sh <host name> --release <x.y> [--raid0] [--ssh-key <file>] --serve <operator address>` | [04](../04-provisioning.md) Phase 1, "The unattended install": fills `kickstart/rocky10.ks.in` for one machine and serves it to the Rocky Linux installer. The machine that boots it has both NVMe disks erased | Runs while the install runs (about 10 minutes) |
 
 Hands-on tests (power loss, BMC power cycle, network failover) have no script: they
 need a person at the machine.

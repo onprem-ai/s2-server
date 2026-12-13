@@ -22,7 +22,8 @@ rootpw --lock
 user --name=ops --groups=wheel --iscrypted --password=@OPS_HASH@
 @SSHKEY_LINE@
 selinux --enforcing
-firewall --enabled --service=ssh
+# SSH only: the default zone also lists Cockpit (port 9090), which is not installed.
+firewall --enabled --service=ssh --remove-service=cockpit
 firstboot --disable
 skipx
 

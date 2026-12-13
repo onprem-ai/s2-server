@@ -287,7 +287,7 @@ What the kickstart sets, for reference:
 | Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest) |
 | Disks | The two NVMe disks only; RAID 1 as in the table above, or RAID 0 with `--raid0` |
 | Volumes | LVM group `rl`: `/` (XFS, all the space) and swap (sized from the RAM) |
-| Accounts | root locked; `ops` in `wheel` with the password from the password manager and the given SSH key |
+| Accounts | root locked and refused over SSH (`PermitRootLogin no`); `ops` in `wheel` with the password from the password manager and the given SSH key |
 | Network | DHCP on the port that reached the operator's computer; host name set |
 | Other | SELinux enforcing, firewall on with only SSH open (the Cockpit entry removed), time zone as given (default UTC), hardware clock in UTC, US keyboard |
 
@@ -300,6 +300,12 @@ Pitfalls, all seen on this hardware:
   once a newer 10.x exists, and an installer without a package source waits without
   saying why. `os-kickstart.sh` therefore names the release's own tree (the vault for
   an older one). Phase 2 updates the installed system to the newest release anyway.
+- **The stick does not start right after the BIOS settings were saved.** Chosen from
+  the boot menu (F8) on the first start after saving the settings of
+  [03](03-bring-up.md) section 5, the stick's UEFI entry can end in a text screen with
+  `Invalid or damaged Bootable partition` instead of the installer's menu. Nothing was
+  written. Restart the machine, open the boot menu again and choose the same entry: the
+  second start works.
 - **More than one network link.** The IPMI card's USB network link (and any USB console
   adapter) reports a link like a real port. The kickstart therefore names the port the
   kickstart file came through, by its MAC address, not "the first port with a link".

@@ -39,6 +39,8 @@ O=$(passwd -S ops 2>/dev/null | awk '{print $2}')
 chk "user ops has a password" '[ "$O" = P ] || [ "$O" = PS ]' "passwd -S ops: $O"
 P=$(grep -rhiE '^\s*PermitRootLogin\s+yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ 2>/dev/null | head -1)
 chk "no installer file allows root over SSH" '[ -z "$P" ]' "$P"
+S=$(sshd -T 2>/dev/null | awk '/^permitrootlogin /{print $2}')
+chk "sshd: no root login" '[ "$S" = no ]' "permitrootlogin $S"
 if [ -s /home/ops/.ssh/authorized_keys ]; then info "ops SSH keys" "$(grep -c . /home/ops/.ssh/authorized_keys) in authorized_keys"
 else info "ops SSH keys" "none yet: add one with ssh-copy-id"; fi
 

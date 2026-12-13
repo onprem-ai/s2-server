@@ -74,6 +74,9 @@ layout=@LAYOUT@
 release=@RELEASE@
 installed=$(date +%F)
 X
+# root never logs in over SSH (the distribution default still allows it with a key)
+echo 'PermitRootLogin no' > /etc/ssh/sshd_config.d/10-no-root.conf
+chmod 600 /etc/ssh/sshd_config.d/10-no-root.conf
 @POST_EXTRA@
 %end
 

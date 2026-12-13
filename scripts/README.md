@@ -29,6 +29,7 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | Order | Script | Runbook | Attended? |
 |---|---|---|---|
 | 0a | `os-install-check.sh` (`run.sh os-install-check`) | [04](../04-provisioning.md) Phase 1, "The unattended install", step 6: the installed system is what the kickstart installs (accounts, layout, no desktop) | Short: PASS/FAIL list |
+| 0a2 | `provision-ssh-no-root.sh` (`run.sh ssh-no-root`) | [04](../04-provisioning.md) Phase 1, "SSH access": `PermitRootLogin no`. Only for a machine installed by hand or before the kickstart set it | Short |
 | 0b | `provision-debug-tools.sh` (`run.sh debug-tools`) | [04](../04-provisioning.md) Phase 1, "Admin tools": tmux, atop recording, htop, nvtop, ... | Short |
 | 1 | `provision-phases-2-4.sh` | [04](../04-provisioning.md) Phases 2 to 4: updates, inventory, NVIDIA driver, kernel parameters | Yes: may stop for a reboot (new kernel); Secure Boot must be off ([03](../03-bring-up.md)) |
 | 2 | reboot | | |

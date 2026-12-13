@@ -37,6 +37,7 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | 4 | `provision-phase-6-fan2go-build.sh` | [04](../04-provisioning.md) Phase 6: sensors, fan2go built for Rocky, `fan2go detect`, fan RPMs | Short; then the fan unplug test by hand |
 | 5 | `provision-phase-6-fan2go-config.sh` | [04](../04-provisioning.md) Phase 6: configuration and service | About 2 minutes (fan measurement) |
 | 5b | `provision-aide.sh` (`run.sh aide`) | [04](../04-provisioning.md) Phase 7: AIDE (system paths only), nightly check, 3 years of reports | A few minutes (baseline) |
+| 5c | `provision-bmc-usb.sh` (`run.sh bmc-usb`) | [04](../04-provisioning.md) Phase 7, "The IPMI card's USB link": fixed link-local address, no route, matched by MAC. Without it every boot waits about a minute for DHCP on that link | Short |
 | 6 | `host-checks.sh` | [05](../05-acceptance.md) section 2 | Short: PASS/FAIL list |
 | 7 | `accept-gpu-thermal.sh` | [05](../05-acceptance.md) GPU thermal, 10 minutes | Watch it |
 | 8 | `accept-short.sh` | [05](../05-acceptance.md) disk health and a short run of every long test | About 3 minutes |

@@ -1456,7 +1456,11 @@ ip -br link | grep -E '^en[^ ]*u[0-9]'            # the card's USB link, and its
       optional: true
 ```
 
-**Rocky Linux 10:**
+**Rocky Linux 10:** as a script, `bash ~/s2-scripts/run.sh bmc-usb`
+([scripts/provision-bmc-usb.sh](scripts/provision-bmc-usb.sh)). It touches no other port,
+so it can run before the bond. Until it has run, every boot waits about a minute in
+`NetworkManager-wait-online` for DHCP on this link, and Docker (which waits for the
+network) starts that much later: run the host checks only after it. By hand:
 
 ```sh
 nmcli -f NAME,DEVICE connection show                 # the installer's profile of the link

@@ -98,8 +98,12 @@ info "array list" "$(awk '/^md/{print $1": "$4}' /proc/mdstat | tr '\n' ' ')"
 # USB network link a fixed address, the installer's profile tries DHCP on it at every
 # boot and NetworkManager-wait-online gives up after a minute: expected at this point.
 F=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
-OTHER=$(tr ' ' '\n' <<<"$F" | grep -v -e '^$' -e '^NetworkManager-wait-online.service$' | tr '\n' ' ')
+# With RAID 0 only, mdadm's monitor has no redundant array to watch and exits at once, so
+# mdmonitor counts as failed: a consequence of RAID 0, as in host-checks.sh.
+SKIP='^NetworkManager-wait-online.service$'; [ "$LAYOUT" = raid0 ] && SKIP="$SKIP|^mdmonitor.service$"
+OTHER=$(tr ' ' '\n' <<<"$F" | grep -v -e '^$' | grep -vE "$SKIP" | tr '\n' ' ')
 chk "no failed units" '[ -z "$OTHER" ]' "$OTHER"
+[ "$LAYOUT" = raid0 ] && [[ " $F " == *" mdmonitor.service "* ]] && info "mdmonitor" "failed: nothing to monitor, no redundant array (RAID 0)"
 [[ " $F " == *" NetworkManager-wait-online.service "* ]] && info "NetworkManager-wait-online" "failed: expected before Phase 7 (the IPMI card's USB link waits for DHCP)"
 
 echo; echo "os-install-check: $fail FAIL"

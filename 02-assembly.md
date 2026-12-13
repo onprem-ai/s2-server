@@ -165,20 +165,35 @@ there to see each start.
    network (not a shared network: the card still has its default passwords).
 2. **Power:** plug in the power cord, PSU switch on. The machine stays off; the card
    starts on standby power (allow it a minute or two).
-3. **Log in:** open the card's web console in a browser, over **https**
-   (`https://<card address>`; the address comes from DHCP, find it by the card's MAC).
-   User `admin`, password `admin`.
-4. **New password:** the card asks for a new password right away. Have the password
-   manager open and store it there before you confirm it (the entry name goes in the
-   [machine record](machine-record.md); never the password itself). **8 to 16
-   characters, no spaces.** By default the card stores at most 16 characters: a longer
-   password is cut off without any message, and the full one you saved is then refused
-   at the next login, which looks as if the password was never accepted. Use 16 or
-   fewer, for both accounts.
-5. **Second account:** the card has a second administrator account, `Administrator`,
-   with its own default password (`superuser`), and the first login does not change
-   it. Anyone who knows that default has the machine's power, console and boot media.
-   In the web console: **Settings → User Management**, edit `Administrator`, tick
+3. **New passwords for both accounts, by script.** The card has two administrator
+   accounts with public factory passwords: `admin` / `admin` and `Administrator` /
+   `superuser`. Anyone who knows them has the machine's power, console and boot media.
+   From the operator's computer (the address comes from DHCP, find it by the card's
+   MAC):
+
+   ```sh
+   bash scripts/bmc-set-passwords.sh <bmc address> <host name> --op-vault <vault>
+   ```
+
+   [`bmc-set-passwords.sh`](scripts/bmc-set-passwords.sh) generates both passwords into
+   files only you can read, stores them in the password manager **before** the card
+   gets them, sets them over Redfish and checks that the new ones log in and the
+   factory ones are refused. Nobody sees a password, neither a person nor an AI agent
+   that runs the script. `--op-vault` uses the 1Password CLI; with another password
+   manager leave it out: the script then stops, you store the two files by hand, and
+   run it again with `--stored`. The entry name (`<host name> - IPMI`) goes in the
+   [machine record](machine-record.md); never the password itself. The rules behind
+   it, and the OS administrator's password made the same way:
+   [credentials.md](credentials.md).
+4. **By hand instead (browser):** open `https://<bmc address>`, user `admin`, password
+   `admin`. The card asks for a new password right away. Have the password manager
+   open and store it there before you confirm it. **8 to 16 characters, no spaces.**
+   By default the card stores at most 16 characters: a longer password is cut off
+   without any message, and the full one you saved is then refused at the next login,
+   which looks as if the password was never accepted. Use 16 or fewer, for both
+   accounts.
+5. **By hand, second account:** the first login does not change `Administrator`. In
+   the web console: **Settings → User Management**, edit `Administrator`, tick
    **Change password**, set a new password, store it in the password manager too.
    Then log out and check that `Administrator` / `superuser` is refused.
 6. **IPMI power on, into the BIOS:** from the card's power menu, power the machine on.

@@ -108,6 +108,7 @@ Power on/off and reset cables (manual 2.2, steps 4 and 5):
 |---|---|---|
 | First login | `https://<card address>`, user `admin`, password `admin`; the card forces a new password at once, for `admin` only | [02](../../02-assembly.md) step 9 |
 | Second administrator account | `Administrator`, default password `superuser` (ASMB10-iKVM manual, 3.1.1). Not changed by the first login: change it by hand, Settings → User Management | [02](../../02-assembly.md) step 9 |
+| Changing a factory password without the browser | Redfish: a session opened with a factory password is refused everything except its own account. `PATCH /redfish/v1/AccountService/Accounts/<id>` with `{"Password": "..."}` and the account's `If-Match` ETag sets the new one; the session answer names the account. [`scripts/bmc-set-passwords.sh`](../../scripts/bmc-set-passwords.sh) does this for both accounts | [02](../../02-assembly.md) step 9 |
 | Password rules | 8 to 16 characters, no spaces. The default "Password Size" is 16: a longer password is cut off without a message, so the saved full one is refused at the next login | [02](../../02-assembly.md) step 9 |
 | User accounts | Up to 10, including `admin`, `Administrator` and the anonymous user | [03](../../03-bring-up.md) section 1 |
 | Start-up after power is plugged in | About 70 seconds before the card answers | [02](../../02-assembly.md) step 9 |

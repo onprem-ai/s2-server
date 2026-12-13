@@ -62,11 +62,13 @@ if [ -f /etc/fan2go/fan2go.yaml ]; then
   chk "service fan2go" '[ "$(systemctl is-active fan2go)" = active ]' "$(systemctl is-active fan2go)"
   chk "fan2go starts at boot" '[ "$(systemctl is-enabled fan2go)" = enabled ]' "$(systemctl is-enabled fan2go)"
   # The configuration must be the runbook's current one (04 Phase 6), not an older curve.
-  CURVE=$(awk '/^  - id: gpu0_curve/{f=1} f&&/^        - [0-9]+: [0-9]+%/{gsub(/ /,"");printf "%s ",substr($0,2)} f&&/^  - id: gpu1_curve/{exit}' "$Y")
+  # Every GPU's curve (one per GPU: two on the standard S2, one with options/one-gpu.md);
+  # sort -u leaves one line only when all are the same.
+  CURVE=$(awk '/^  - id: /{f=($3 ~ /^gpu[0-9]+_curve$/); if(f){n++; c[n]=""}} f&&/^        - [0-9]+: [0-9]+%/{gsub(/ /,""); c[n]=c[n] substr($0,2) " "} END{for(i=1;i<=n;i++) print c[i]}' "$Y" | sort -u)
   chk "fan2go GPU curve is the runbook's" '[ "$CURVE" = "40:30% 55:60% 65:85% 72:100% " ]' "$CURVE"
   chk "fan2go GPU fans on channels 4, 6" '[ "$(grep -oP "rpmChannel: \K[0-9]+" "$Y" | tr "\n" " ")" = "4 6 " ]' "$(grep -oP 'rpmChannel: \K[0-9]+' "$Y" | tr '\n' ' ')"
   chk "fan2go on stop: full speed" '[ "$(grep -c "speed: 255" "$Y")" -ge 2 ]' ""
-  chk "fan2go reads both GPUs" '[ "$(grep -c "device: nvidia-" "$Y")" = "$NS" ]' "$(grep -c 'device: nvidia-' "$Y") of $NS"
+  chk "fan2go reads every GPU" '[ "$(grep -c "device: nvidia-" "$Y")" = "$NS" ]' "$(grep -c 'device: nvidia-' "$Y") of $NS"
   H=$(grep -l '^nct67' /sys/class/hwmon/hwmon*/name 2>/dev/null | xargs -r dirname)
   for c in 4 6; do
     chk "GPU fan $c spinning, under fan2go" '[ -n "$H" ] && [ "$(cat $H/fan${c}_input)" -gt 0 ] && [ "$(cat $H/pwm${c}_enable)" = 1 ]' "$( [ -n "$H" ] && echo "$(cat $H/fan${c}_input) rpm, pwm $(cat $H/pwm$c), mode $(cat $H/pwm${c}_enable)")"

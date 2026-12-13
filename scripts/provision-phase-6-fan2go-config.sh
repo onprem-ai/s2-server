@@ -1,11 +1,37 @@
 #!/bin/bash
-# s2-server 04 Phase 6: fan2go config and service. Check the platform and device names
-# against `fan2go detect` first (S2 defaults below); fan channels 4 and 6 per the unplug test.
+# s2-server 04 Phase 6: fan2go config and service. Check the platform names against
+# `fan2go detect` first (S2 defaults below); fan channels 4 and 6 per the unplug test.
+# One sensor and one curve per NVIDIA GPU found, so the same step serves a two-GPU S2
+# and the one-GPU option (options/one-gpu.md); run it again after a GPU is added or removed.
 set -euo pipefail
 [ -x /usr/local/bin/fan2go ] || { echo "STOP: fan2go not installed: run provision-phase-6-fan2go-build.sh first"; exit 1; }
 mkdir -p /etc/fan2go /var/lib/fan2go
 NCT=${NCT:-nct6799-isa-0290}; CPU=${CPU:-k10temp-pci-00c3}
-GPU0=${GPU0:-nvidia-10DE2BB5-0100}; GPU1=${GPU1:-nvidia-10DE2BB5-0300}
+# fan2go's NVIDIA device name: nvidia-<vendor><device>-<bus><slot>, e.g. nvidia-10DE2BB5-0100 for 01:00.0.
+mapfile -t GPUS < <(lspci -Dn -d 10de: | awk '$2 ~ /^030[02]:$/ {split($1,a,":"); split(a[3],b,"."); split($3,id,":");
+  printf "nvidia-%s%s-%s%s\n", toupper(id[1]), toupper(id[2]), a[2], b[1]}')
+[ "${#GPUS[@]}" -ge 1 ] || { echo "STOP: no NVIDIA GPU on the PCI bus"; exit 1; }
+NS=$(nvidia-smi -L | grep -c '^GPU' || true)
+[ "$NS" = "${#GPUS[@]}" ] || { echo "STOP: ${#GPUS[@]} GPUs on the PCI bus, $NS seen by the driver: fix that first (05 section 2)"; exit 1; }
+echo "GPUs for fan2go: ${GPUS[*]}"
+SENSORS=""; CURVES=""; NAMES=""
+for i in "${!GPUS[@]}"; do
+  SENSORS+="  - id: gpu${i}_temp
+    nvidia:
+      device: ${GPUS[$i]}
+      index: 1
+"
+  CURVES+="  - id: gpu${i}_curve
+    linear:
+      sensor: gpu${i}_temp
+      steps:
+        - 40: 30%
+        - 55: 60%
+        - 65: 85%
+        - 72: 100%
+"
+  NAMES+="gpu${i}_curve, "
+done
 cat > /etc/fan2go/fan2go.yaml <<X
 # GPU airflow fans for passive GPUs. Fans are PSU-powered; headers carry only PWM and tach.
 dbPath: "/var/lib/fan2go/fan2go.db"
@@ -35,15 +61,7 @@ fans:
         mode: pwm
         speed: 255
 sensors:
-  - id: gpu0_temp
-    nvidia:
-      device: ${GPU0}
-      index: 1
-  - id: gpu1_temp
-    nvidia:
-      device: ${GPU1}
-      index: 1
-  - id: cpu_temp
+${SENSORS}  - id: cpu_temp
     hwmon:
       platform: ${CPU}
       index: 1
@@ -51,24 +69,8 @@ curves:
   - id: gpu_airflow_curve
     function:
       type: maximum
-      curves: [gpu0_curve, gpu1_curve, cpu_assist_curve]
-  - id: gpu0_curve
-    linear:
-      sensor: gpu0_temp
-      steps:
-        - 40: 30%
-        - 55: 60%
-        - 65: 85%
-        - 72: 100%
-  - id: gpu1_curve
-    linear:
-      sensor: gpu1_temp
-      steps:
-        - 40: 30%
-        - 55: 60%
-        - 65: 85%
-        - 72: 100%
-  - id: cpu_assist_curve
+      curves: [${NAMES}cpu_assist_curve]
+${CURVES}  - id: cpu_assist_curve
     linear:
       sensor: cpu_temp
       steps:
@@ -94,7 +96,8 @@ RestartSec=5s
 WantedBy=multi-user.target
 X
 systemctl daemon-reload
-systemctl enable --now fan2go
+systemctl enable fan2go
+systemctl restart fan2go   # fan2go reads its configuration only at start
 echo "=== fan2go started; first start measures each fan (about a minute)"
 sleep 90
 systemctl is-active fan2go

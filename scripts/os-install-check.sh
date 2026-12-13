@@ -1,0 +1,100 @@
+#!/bin/bash
+# 04 Provisioning, Phase 1: check that the operating system was installed the way the
+# kickstart (scripts/kickstart/) installs it. Run right after the first boot, before
+# Phase 2:  bash ~/s2-scripts/run.sh os-install-check
+# Every line prints PASS, FAIL or INFO with the value it saw. Exit code = number of FAILs.
+# Reads only; changes nothing. Rocky Linux 10 only.
+[ "$(id -u)" = 0 ] || { echo "Run as root (through run.sh): several checks read root-only state."; exit 99; }
+fail=0
+pass() { printf 'PASS  %-38s %s\n' "$1" "$2"; }
+bad()  { printf 'FAIL  %-38s %s\n' "$1" "$2"; fail=$((fail+1)); }
+info() { printf 'INFO  %-38s %s\n' "$1" "$2"; }
+chk()  { if eval "$2"; then pass "$1" "$3"; else bad "$1" "$3"; fi; }
+for tool in lsblk findmnt awk grep rpm systemctl getenforce firewall-cmd; do
+  command -v "$tool" >/dev/null || { echo "STOP: '$tool' is not installed; this is not a Rocky Linux 10 minimal install."; exit 98; }
+done
+. /etc/os-release
+
+# How it was installed: the kickstart's %post writes this file.
+M=/etc/onprem-ai/os-install
+if [ -r "$M" ]; then
+  info "install record" "$(tr '\n' ' ' < "$M")"
+  chk "installed by the kickstart" 'grep -qx "method=kickstart" "$M"' ""
+  LAYOUT=$(sed -n 's/^layout=//p' "$M")
+else
+  bad "install record $M" "missing: not installed by scripts/os-kickstart.sh; the checks below still run"
+  if grep -E '^md' /proc/mdstat | grep -q raid0; then LAYOUT=raid0; else LAYOUT=raid1; fi
+fi
+
+chk "Rocky Linux 10" '[ "$ID" = rocky ] && [ "${VERSION_ID%%.*}" = 10 ]' "$PRETTY_NAME"
+chk "booted in UEFI mode" '[ -d /sys/firmware/efi ]' ""
+H=$(hostnamectl --static 2>/dev/null)
+chk "host name set" '[ -n "$H" ] && [[ "$H" != localhost* ]]' "$H"
+
+# Accounts
+R=$(passwd -S root 2>/dev/null | awk '{print $2}')
+chk "root has no password (locked)" '[ "$R" = L ] || [ "$R" = LK ]' "passwd -S root: $R"
+chk "user ops in group wheel" 'id -nG ops 2>/dev/null | tr " " "\n" | grep -qx wheel' "$(id -nG ops 2>&1)"
+O=$(passwd -S ops 2>/dev/null | awk '{print $2}')
+chk "user ops has a password" '[ "$O" = P ] || [ "$O" = PS ]' "passwd -S ops: $O"
+P=$(grep -rhiE '^\s*PermitRootLogin\s+yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ 2>/dev/null | head -1)
+chk "no installer file allows root over SSH" '[ -z "$P" ]' "$P"
+if [ -s /home/ops/.ssh/authorized_keys ]; then info "ops SSH keys" "$(grep -c . /home/ops/.ssh/authorized_keys) in authorized_keys"
+else info "ops SSH keys" "none yet: add one with ssh-copy-id"; fi
+
+# System
+chk "SELinux enforcing" '[ "$(getenforce)" = Enforcing ]' "$(getenforce)"
+chk "firewalld running" '[ "$(systemctl is-active firewalld)" = active ]' "$(systemctl is-active firewalld)"
+S=$(firewall-cmd --list-services 2>/dev/null)
+chk "firewall allows ssh" '[[ " $S " == *" ssh "* ]]' "services: $S"
+chk "sshd running" '[ "$(systemctl is-active sshd)" = active ]' "$(systemctl is-active sshd)"
+chk "no desktop (text login)" '[ "$(systemctl get-default)" = multi-user.target ]' "$(systemctl get-default)"
+X=$(rpm -q gdm gnome-shell cockpit podman 2>/dev/null | grep -v 'not installed' | tr '\n' ' ')
+chk "no desktop, Cockpit or Podman packages" '[ -z "$X" ]' "$X"
+chk "hardware clock kept in UTC" '[ "$(timedatectl show -p LocalRTC --value)" = no ]' "LocalRTC=$(timedatectl show -p LocalRTC --value)"
+info "time zone" "$(timedatectl show -p Timezone --value)"
+
+# Disks
+N=$(lsblk -dno NAME,TYPE | awk '$2 == "disk" && $1 ~ /^nvme/' | wc -l)
+chk "two NVMe disks" '[ "$N" = 2 ]' "$N"
+src() { findmnt -no SOURCE "$1" 2>/dev/null; }
+level() { # RAID level under a mount point's device, or "none"
+  local d; d=$(src "$1"); [ -n "$d" ] || { echo "not mounted"; return; }
+  lsblk -sno TYPE "$d" 2>/dev/null | grep -m1 '^raid' || echo none; }
+gib() { lsblk -bno SIZE "$(src "$1")" 2>/dev/null | head -1 | awk '{printf "%.1f", $1/1073741824}'; }
+members() { # NVMe disks under a mount point
+  lsblk -sno NAME,TYPE "$(src "$1")" 2>/dev/null | awk '$2 == "disk" {gsub(/[^a-z0-9]/, "", $1); print $1}' | sort -u | tr '\n' ' '; }
+info "layout expected" "$LAYOUT"
+if [ "$LAYOUT" = raid0 ]; then
+  chk "/ on RAID 0" '[ "$(level /)" = raid0 ]' "$(level /)"
+  chk "/ uses both NVMe disks" '[ "$(members /)" = "nvme0n1 nvme1n1 " ]' "$(members /)"
+  chk "/boot on the first disk, no RAID" '[ "$(level /boot)" = none ] && [ "$(members /boot)" = "nvme0n1 " ]' "$(level /boot), $(members /boot)"
+  chk "/boot/efi on the first disk, no RAID" '[ "$(level /boot/efi)" = none ] && [ "$(members /boot/efi)" = "nvme0n1 " ]' "$(level /boot/efi), $(members /boot/efi)"
+  chk "RAID 0 marked as on purpose" '[ -f /etc/onprem-ai/raid0-compute-only ]' "/etc/onprem-ai/raid0-compute-only"
+else
+  for m in / /boot /boot/efi; do
+    chk "$m on RAID 1" '[ "$(level $m)" = raid1 ]' "$(level $m)"
+    chk "$m uses both NVMe disks" '[ "$(members $m)" = "nvme0n1 nvme1n1 " ]' "$(members $m)"
+  done
+  U=$(grep -oE '\[[U_]+\]' /proc/mdstat | tr '\n' ' ')
+  chk "RAID members all up" '! grep -q _ <<<"$U"' "$U"
+  if grep -qE 'resync|recovery' /proc/mdstat; then info "RAID sync" "still running: $(grep -oE '(resync|recovery) *= *[0-9.]+%' /proc/mdstat | head -1); normal after an install"; fi
+fi
+chk "/boot/efi about 1 GB" 'awk -v g="$(gib /boot/efi)" "BEGIN{exit !(g>=0.9 && g<=1.1)}"' "$(gib /boot/efi) GiB"
+chk "/boot about 2 GB" 'awk -v g="$(gib /boot)" "BEGIN{exit !(g>=1.9 && g<=2.1)}"' "$(gib /boot) GiB"
+chk "/boot/efi is FAT" '[ "$(findmnt -no FSTYPE /boot/efi)" = vfat ]' "$(findmnt -no FSTYPE /boot/efi)"
+chk "/ is XFS on LVM" '[ "$(findmnt -no FSTYPE /)" = xfs ] && lsblk -sno TYPE "$(src /)" | grep -qx lvm' "$(findmnt -no FSTYPE /) on $(src /)"
+info "/ size" "$(gib /) GiB"
+SW=$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | tr '\n' ' ')
+chk "swap active" '[ -n "$SW" ]' "$SW"
+info "array list" "$(awk '/^md/{print $1": "$4}' /proc/mdstat | tr '\n' ' ')"
+
+# Units that failed at start. Until Phase 7 sets up the network, NetworkManager-wait-online
+# fails: the ports without a cable and the IPMI card's USB link never get an address.
+F=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+OTHER=$(tr ' ' '\n' <<<"$F" | grep -v -e '^$' -e '^NetworkManager-wait-online.service$' | tr '\n' ' ')
+chk "no failed units" '[ -z "$OTHER" ]' "$OTHER"
+[[ " $F " == *" NetworkManager-wait-online.service "* ]] && info "NetworkManager-wait-online" "failed: expected before Phase 7 (network)"
+
+echo; echo "os-install-check: $fail FAIL"
+exit $fail

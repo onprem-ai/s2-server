@@ -1,0 +1,79 @@
+# Rocky Linux 10, unattended install of an S2 (04 Provisioning, Phase 1).
+# Template: scripts/os-kickstart.sh fills the @...@ fields for one machine. Change the
+# install here, for every machine, never in a filled file.
+# Made for @HOSTNAME@ from s2-server @REPO_VERSION@, layout @LAYOUT@, Rocky Linux @RELEASE@.
+
+text
+url --url=@BASEOS_URL@
+repo --name=AppStream --baseurl=@APPSTREAM_URL@
+lang en_US.UTF-8
+keyboard us
+timezone @TIMEZONE@ --utc
+
+# Address by DHCP on the port that reached the kickstart server (chosen in %pre below);
+# the bond and the fixed address come in Phase 7. The host name is set here, so the
+# machine never runs as localhost.localdomain.
+%include /tmp/s2-network.ks
+network --hostname=@HOSTNAME@
+
+# Root has no password and cannot log in. The administrator is `ops` (group wheel, sudo
+# with its own password). The password arrives as a hash made from the password file.
+rootpw --lock
+user --name=ops --groups=wheel --iscrypted --password=@OPS_HASH@
+@SSHKEY_LINE@
+selinux --enforcing
+firewall --enabled --service=ssh
+firstboot --disable
+skipx
+
+# Stop before anything is written unless the machine has exactly the two NVMe disks of
+# an S2. USB sticks and the IPMI card's virtual media are other device types.
+%pre --erroronfail --log=/tmp/s2-kickstart-pre.log
+n=$(lsblk -dno NAME,TYPE | awk '$2 == "disk" && $1 ~ /^nvme/' | wc -l)
+if [ "$n" != 2 ] || [ ! -b /dev/nvme0n1 ] || [ ! -b /dev/nvme1n1 ]; then
+  echo "STOP: this kickstart expects exactly two NVMe disks (nvme0n1, nvme1n1), found $n:"
+  lsblk -dno NAME,SIZE,TYPE,MODEL
+  exit 1
+fi
+a=$(lsblk -bdno SIZE /dev/nvme0n1); b=$(lsblk -bdno SIZE /dev/nvme1n1)
+[ "$a" = "$b" ] || { echo "STOP: the two NVMe disks differ in size ($a and $b bytes)."; exit 1; }
+
+# The network port: the one the kickstart file came through, named by its MAC address.
+# "The first port with a link" is not safe: the IPMI card's USB network link (and any
+# USB console adapter) also reports a link, and has no way to the package server.
+ks=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^inst\.ks=//p' | head -1)
+srv=$(printf %s "$ks" | sed -n 's|^https\{0,1\}://\([0-9.]*\)[:/].*|\1|p')
+dev=''
+[ -n "$srv" ] && dev=$(ip -o route get "$srv" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+if [ -n "$dev" ] && [ -r "/sys/class/net/$dev/address" ]; then
+  mac=$(cat "/sys/class/net/$dev/address")
+  echo "network port: $dev ($mac), the way to the kickstart server $srv"
+  echo "network --bootproto=dhcp --device=$mac --activate --onboot=yes" > /tmp/s2-network.ks
+else
+  echo "network port: not found from inst.ks ('$ks'); using the first port with a link"
+  echo "network --bootproto=dhcp --device=link --activate --onboot=yes" > /tmp/s2-network.ks
+fi
+%end
+
+@STORAGE@
+
+# No desktop, no Cockpit, no Podman: "Minimal Install".
+%packages
+@^minimal-environment
+%end
+
+# What installed this machine, for the machine record and for scripts/os-install-check.sh.
+%post --log=/root/s2-kickstart-post.log
+mkdir -p /etc/onprem-ai
+cat > /etc/onprem-ai/os-install <<X
+method=kickstart
+template=scripts/kickstart/rocky10.ks.in
+s2_server=@REPO_VERSION@
+layout=@LAYOUT@
+release=@RELEASE@
+installed=$(date +%F)
+X
+@POST_EXTRA@
+%end
+
+reboot

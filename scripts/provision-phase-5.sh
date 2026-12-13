@@ -14,9 +14,19 @@ FPR=$(gpg --show-keys --with-colons /tmp/docker.gpg | awk -F: '/^fpr/{print $10;
 rpm --import /tmp/docker.gpg
 dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 systemctl enable --now docker
-log "NVIDIA Container Toolkit"
+log "NVIDIA Container Toolkit (key fingerprint must be C95B 321B 61E8 8C18 09C4 F759 DDCA E044 F796 ECB0)"
 dnf config-manager --add-repo \
   https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo
+# The repository signs its metadata (repo_gpgcheck=1), and dnf keeps that key in its own
+# per-repository keyring, not in rpm's: rpm --import does not reach it. Check the key's
+# fingerprint, keep it locally and point the repository at that copy, so dnf -y imports
+# only the checked key, never whatever the URL serves at install time.
+NVKEY=/etc/pki/rpm-gpg/RPM-GPG-KEY-nvidia-container-toolkit
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey -o /tmp/nvidia-container.gpg
+FPR=$(gpg --show-keys --with-colons /tmp/nvidia-container.gpg | awk -F: '/^fpr/{print $10; exit}')
+[ "$FPR" = "C95B321B61E88C1809C4F759DDCAE044F796ECB0" ] || { echo "STOP: NVIDIA container key fingerprint $FPR"; exit 1; }
+install -m 0644 /tmp/nvidia-container.gpg "$NVKEY"
+sed -i "s|^gpgkey=.*|gpgkey=file://$NVKEY|" /etc/yum.repos.d/nvidia-container-toolkit.repo
 dnf install -y nvidia-container-toolkit
 nvidia-ctk runtime configure --runtime=docker
 systemctl restart docker

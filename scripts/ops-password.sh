@@ -3,7 +3,8 @@
 # user `ops` (login at the console, `sudo`) before the operating system is installed, and
 # store it in the password manager, without anybody, person or AI agent, ever seeing it.
 # Runs on the operator's computer (macOS or Linux). It does not touch the S2: the
-# password is given to the installer afterwards (04 Provisioning, Phase 1).
+# installer gets it afterwards as a hash, from scripts/os-kickstart.sh (04 Provisioning,
+# Phase 1).
 #
 #   bash ops-password.sh <host name> --op-vault <vault>   # 1Password CLI
 #   bash ops-password.sh <host name>                      # any other manager: store the file by hand
@@ -22,7 +23,7 @@
 set -euo pipefail
 umask 077
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 NAME=${1:-}; [ -n "$NAME" ] || usage; shift
 VAULT=''
 while [ $# -gt 0 ]; do
@@ -51,7 +52,8 @@ ENTRY="$NAME - ops sudo"
 LENGTH=24
 
 # Letters and digits only, without y and z (they swap between keyboard layouts, and this
-# password is typed at the console and into the installer) and without look-alikes
+# password is typed at the console, and into the installer when installing by hand) and
+# without look-alikes
 # (l I O 0 o 1). 24 characters of this alphabet are about 136 bits.
 ALPHABET='abcdefghijkmnpqrstuvwxABCDEFGHJKLMNPQRSTUVWX23456789'
 if [ -s "$FILE" ]; then

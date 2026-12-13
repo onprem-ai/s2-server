@@ -4,11 +4,12 @@
 # It asks for the sudo password once, keeps sudo alive for all steps (no 5-minute timeout
 # between them), runs each step as root with the right paths, logs each step to
 # ~/s2-logs/<step>-<time>.log, keeps going after a failed step, and prints one summary.
-# Steps: phases-2-4 phase-5 fan2go-build fan2go-config host-checks gpu-thermal accept-short accept-long mark-raid0-compute-only aide debug-tools
+# Steps: os-install-check phases-2-4 phase-5 fan2go-build fan2go-config host-checks gpu-thermal accept-short accept-long mark-raid0-compute-only aide debug-tools
 set -uo pipefail
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LOGS="$HOME/s2-logs"; mkdir -p "$LOGS"
 declare -A SCRIPT=(
+  [os-install-check]=os-install-check.sh
   [phases-2-4]=provision-phases-2-4.sh [phase-5]=provision-phase-5.sh
   [fan2go-build]=provision-phase-6-fan2go-build.sh [fan2go-config]=provision-phase-6-fan2go-config.sh
   [host-checks]=host-checks.sh [gpu-thermal]=accept-gpu-thermal.sh

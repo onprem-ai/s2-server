@@ -166,7 +166,16 @@ curl -fsSL https://get.onprem.ai/node | sh -s -- \
   --control-plane-root-certificate-sha256 <fingerprint> --join-token <token>
 ```
 
-A machine that becomes the control plane and an inference node at once:
+A machine that becomes the control plane and an inference node at once: one step does
+this whole section (firewall ports 443 and 3443, the installer, the container setting
+below, `doctor`):
+
+```sh
+bash ~/s2-scripts/run.sh platform                               # or: S2_PLATFORM_RELEASE=<X.Y.Z> bash ~/s2-scripts/run.sh platform
+```
+
+Then open `https://<this machine>:3443` at once and create the first administrator:
+until one exists, the setup page asks for no sign-in. By hand the install is
 `curl -fsSL https://get.onprem.ai/platform | sh`.
 
 A GPU machine must run models in containers. Say so, so that the node reports a

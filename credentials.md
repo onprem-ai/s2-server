@@ -78,11 +78,14 @@ stored (`--op-vault` or `--stored`).
 **Using a password later without showing it:**
 
 - The IPMI card: nothing to do, the script set both.
-- The OS installer: open the entry `<host name> - ops sudo` in the password manager and
-  let it fill or copy the password into the installer's user screen
-  ([04](04-provisioning.md) Phase 1). Through a remote console that has no clipboard,
-  type it from the password manager's display once, with nobody else watching the
-  screen; this is the one place where a person may have to read it.
+- The OS installer: nothing to type. [`scripts/os-kickstart.sh`](scripts/os-kickstart.sh)
+  reads the file and hands the installer only a salted SHA-512 hash of the password
+  ([04](04-provisioning.md) Phase 1). The filled kickstart file holds that hash: it is
+  kept next to the password file, readable by the current user only, served on the
+  local network just while the install runs, and deleted after it. Installing by hand
+  through a remote console that has no clipboard is the one place where a person may
+  have to read the password: type it from the password manager's display once, with
+  nobody else watching the screen.
 - From a script: read the file as input, for example `curl --data @file` or
   `op read "op://<vault>/<entry>/password" | some-command`. Never `echo` it and never
   put it on the command line.

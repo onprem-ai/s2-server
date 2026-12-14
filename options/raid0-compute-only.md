@@ -17,7 +17,11 @@ only when that reinstall is acceptable.
 
 ## Layout
 
-In the installer's custom partitioning:
+Rocky Linux 10: add `--raid0` to `scripts/os-kickstart.sh`
+([04](../04-provisioning.md#rocky-linux-10-the-unattended-install), step 2); the
+kickstart then creates this layout
+([scripts/kickstart/storage-raid0.ks](../scripts/kickstart/storage-raid0.ks)) and marks
+the choice on the machine. By hand, in an installer's custom partitioning:
 
 | Partition | Size | Where | Holds |
 |---|---|---|---|
@@ -28,7 +32,7 @@ In the installer's custom partitioning:
 - `/boot/efi` and `/boot` sit on the first disk only. Mirroring them would not help:
   with RAID 0 the system needs both disks anyway. The firmware cannot read a RAID 0
   EFI partition.
-- Rocky Linux 10: on each of the three mount points, choose the device type and
+- Rocky Linux 10 by hand: on each of the three mount points, choose the device type and
   "RAID Level"; only the large one gets "RAID0" over both disks.
 - Swap as in Phase 1: keep the installer's swap volume, on the RAID 0.
 - The second disk keeps a few GB unused at its end: RAID 0 uses equal-sized members,
@@ -36,7 +40,8 @@ In the installer's custom partitioning:
 
 ## Checks after the first boot
 
-Instead of the RAID 1 checks of Phase 1:
+`bash ~/s2-scripts/run.sh os-install-check` checks this layout when the kickstart
+installed it. By hand, instead of the RAID 1 checks of Phase 1:
 
 ```sh
 cat /proc/mdstat        # one array, "active raid0", both NVMe partitions in it
@@ -64,3 +69,6 @@ a failed disk does not run degraded; the file system fails.
   ```sh
   bash ~/s2-scripts/run.sh mark-raid0-compute-only
   ```
+
+  The kickstart with `--raid0` has already written this mark; the step is only for a
+  machine installed by hand.

@@ -1354,7 +1354,7 @@ network:
         mode: active-backup
         primary: lan10g              # the faster port carries the traffic when it is up
         mii-monitor-interval: 100
-      addresses: [<host address>/24]
+      addresses: [<host address>/<prefix length>]
       routes:
         - to: default
           via: <gateway>
@@ -1379,8 +1379,34 @@ netplan try                                      # confirm with Enter once the a
 matched by the permanent MAC
 ([Red Hat, interface naming](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/configuring_and_managing_networking/implementing-consistent-network-interface-naming));
 NetworkManager profiles then build the bond on those names. The names apply at the
-next boot, so the change is one reboot, made from the BMC's remote console. Keep the
-installer's profiles first; they are the way back.
+next boot, so the change is one reboot.
+
+As a script, in the shared tmux session, with the BMC's remote console open as the way
+back ([scripts/provision-phase-7-bond.sh](scripts/provision-phase-7-bond.sh)):
+
+```sh
+S2_ADDRESS=<host address>/<prefix length> S2_GATEWAY=<gateway> S2_DNS=<dns server> \
+  bash ~/s2-scripts/run.sh bond        # first run: names and profiles, the network stays up
+sudo reboot                            # the machine comes back on the new address only
+bash ~/s2-scripts/run.sh bond          # second run: removes the installer's profiles, checks the bond
+```
+
+- `S2_DNS` is optional (several servers: comma-separated). Without it the machine
+  resolves no names: enough for a machine that is only reached by address, not for one
+  that downloads anything.
+- The first run touches no active profile, so the session does not drop. It finds the
+  two ports by their drivers (`atlantic`, `igc`) and stops if it does not find exactly
+  one of each.
+- **Changing the address later** (a move to another network, a new DNS server): the
+  same step with the new values, on the machine that already has the bond. It applies
+  them at once, without a reboot; a session on the old address drops, the tmux session
+  keeps running.
+- The way back, from the BMC's remote console when the machine does not answer:
+  `bash ~/s2-scripts/run.sh bond-undo`, then reboot. The ports get the installer's
+  names back and ask for an address by DHCP.
+
+What the script does, for reference. Keep the installer's profiles first; they are the
+way back.
 
 ```sh
 cp -a /etc/NetworkManager/system-connections /root/nm-connections-before-bond
@@ -1400,20 +1426,24 @@ dracut -f --regenerate-all
 
 nmcli connection add type bond con-name bond0 ifname bond0 \
   bond.options "mode=active-backup,primary=lan10g,miimon=100" \
-  ipv4.method manual ipv4.addresses <host address>/24 \
+  ipv4.method manual ipv4.addresses <host address>/<prefix length> \
   ipv4.gateway <gateway> ipv4.dns <dns server> ipv6.method disabled
 nmcli connection add type ethernet port-type bond controller bond0 \
   con-name lan10g ifname lan10g ethernet.mac-address aa:bb:cc:dd:ee:01
 nmcli connection add type ethernet port-type bond controller bond0 \
   con-name lan2g5 ifname lan2g5 ethernet.mac-address aa:bb:cc:dd:ee:02
-nmcli -f NAME,DEVICE connection show                # the installer's profiles
-nmcli connection delete <each installer profile of the two ports>
 reboot
+nmcli -f NAME,DEVICE,FILENAME connection show       # after the reboot: the installer's saved profiles
+nmcli connection delete <each saved Ethernet profile that is not lan10g, lan2g5 or bmc-usb>
 ```
 
-The way back, from the BMC console: restore `/root/nm-connections-before-bond` into
-`/etc/NetworkManager/system-connections`, delete the bond's three profiles and the two
-link files, run `dracut -f --regenerate-all`, reboot.
+The profiles NetworkManager makes by itself for a port without one ("Wired connection
+1", stored under `/run`) need no deleting: they are gone at the reboot, and changing
+one would save it.
+
+The way back by hand, from the BMC console: restore `/root/nm-connections-before-bond`
+into `/etc/NetworkManager/system-connections`, delete the bond's three profiles and the
+two link files, run `dracut -f --regenerate-all`, reboot.
 
 On both distributions, check, and test the failover once by pulling each cable in turn
 while a ping runs from another machine:

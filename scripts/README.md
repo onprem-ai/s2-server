@@ -8,13 +8,14 @@ tmux session ([AGENTS.md](../AGENTS.md)):
 bash ~/s2-scripts/run.sh phases-2-4                               # then reboot
 bash ~/s2-scripts/run.sh phase-5 fan2go-build                     # then the fan unplug test
 bash ~/s2-scripts/run.sh fan2go-config aide host-checks gpu-thermal accept-short
+S2_ADDRESS=<host address>/<prefix length> S2_GATEWAY=<gateway> bash ~/s2-scripts/run.sh bond   # reboot, then: run.sh bond
 bash ~/s2-scripts/run.sh accept-long                              # unattended, hours
 ```
 
 `run.sh` asks for the `sudo` password **once** and keeps `sudo` alive for every step
 of the call (no 5-minute timeout between them), runs each step as root with absolute
 paths, writes one log per step to `~/s2-logs/`, carries on after a failed step and
-ends with one summary. Do not call the scripts with `sudo bash -c "..."` yourself:
+ends with one summary. Variables whose names start with `S2_` are handed to the steps. Do not call the scripts with `sudo bash -c "..."` yourself:
 inside it `~` is root's home and the scripts are not found. Each is safe to run again; each prints what it did and
 stops at the first real problem.
 
@@ -38,6 +39,8 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | 5 | `provision-phase-6-fan2go-config.sh` | [04](../04-provisioning.md) Phase 6: configuration and service | About 2 minutes (fan measurement) |
 | 5b | `provision-aide.sh` (`run.sh aide`) | [04](../04-provisioning.md) Phase 7: AIDE (system paths only), nightly check, 3 years of reports | A few minutes (baseline) |
 | 5c | `provision-bmc-usb.sh` (`run.sh bmc-usb`) | [04](../04-provisioning.md) Phase 7, "The IPMI card's USB link": fixed link-local address, no route, matched by MAC. Without it every boot waits about a minute for DHCP on that link | Short |
+| 5d | `provision-phase-7-bond.sh` (`S2_ADDRESS=<host address>/<prefix length> S2_GATEWAY=<gateway> [S2_DNS=<dns server>] run.sh bond`) | [04](../04-provisioning.md) Phase 7, "Two ports, one address": both ports as the active-backup bond `bond0` with a fixed address. Two runs with one reboot between them; on a machine with the bond, changes its address at once | Yes: a reboot, with the BMC's remote console open |
+| 5e | `provision-phase-7-bond-undo.sh` (`run.sh bond-undo`) | The way back from 5d, from the BMC's remote console: installer names again, DHCP on both ports. Then reboot | Only when 5d left the machine unreachable |
 | 6 | `host-checks.sh` | [05](../05-acceptance.md) section 2 | Short: PASS/FAIL list |
 | 7 | `accept-gpu-thermal.sh` | [05](../05-acceptance.md) GPU thermal, 10 minutes | Watch it |
 | 8 | `accept-short.sh` | [05](../05-acceptance.md) disk health and a short run of every long test | About 3 minutes |

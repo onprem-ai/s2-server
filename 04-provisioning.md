@@ -1436,8 +1436,11 @@ The card's internal USB cable gives the host a small network link to the card: A
 Linux firmware update tool talks to the card over it, with the card at `169.254.0.17`
 ([ASUS FAQ](https://www.asus.com/support/faq/1047906/)). Left alone, the installer's
 profile tries DHCP on it at every boot. Give it a fixed link-local address and no
-route, so it can never carry the default route or delay the boot. Match it by its MAC,
-like the bond's ports: its name changes when the PCIe layout changes.
+route, so it can never carry the default route or delay the boot. Match it by its
+**driver** (`cdc_ether`), not by MAC and not by name: the card gives the link a new random
+MAC each time the card itself restarts (after a power loss, a card reset, a firmware
+update), and the name changes when the PCIe layout changes. A profile matched by MAC
+works until the card's next restart, then the boot waits a minute again.
 
 ```sh
 ip -br link | grep -E '^en[^ ]*u[0-9]'            # the card's USB link, and its MAC
@@ -1448,7 +1451,7 @@ ip -br link | grep -E '^en[^ ]*u[0-9]'            # the card's USB link, and its
 ```yaml
     bmc-usb:                         # IPMI card's USB link: no route, no DNS
       match:
-        macaddress: "aa:bb:cc:dd:ee:03"
+        driver: cdc_ether            # not the MAC: it changes when the card restarts (not yet tried on Ubuntu)
       addresses: [169.254.0.18/16]
       dhcp4: false
       dhcp6: false
@@ -1465,7 +1468,7 @@ network) starts that much later: run the host checks only after it. By hand:
 ```sh
 nmcli -f NAME,DEVICE connection show                 # the installer's profile of the link
 nmcli connection delete <that profile>
-nmcli connection add type ethernet con-name bmc-usb ethernet.mac-address aa:bb:cc:dd:ee:03 \
+nmcli connection add type ethernet con-name bmc-usb match.driver cdc_ether \
   ipv4.method manual ipv4.addresses 169.254.0.18/16 ipv4.never-default yes \
   ipv6.method disabled connection.autoconnect yes
 ```

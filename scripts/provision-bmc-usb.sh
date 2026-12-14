@@ -1,8 +1,8 @@
 #!/bin/bash
 # s2-server 04-provisioning.md Phase 7, "The IPMI card's USB link", Rocky Linux 10:
 # the card's USB network link gets a fixed link-local address and no route, matched by
-# its MAC, so it never asks for DHCP at boot (a minute's delay) and never carries the
-# default route. Touches no other port. Safe to run again.
+# its driver, so it never asks for DHCP at boot (a minute's delay) and never carries the
+# default route. Matched by its driver (cdc_ether). Touches no other port. Safe to run again.
 set -euo pipefail
 command -v nmcli >/dev/null || { echo "STOP: nmcli not found (NetworkManager is not installed)"; exit 1; }
 DEVS=()
@@ -23,14 +23,14 @@ nmcli -t -f UUID,NAME connection show | while IFS=: read -r U N; do
     echo "removing profile: $N"; nmcli connection delete "$U" >/dev/null
   fi
 done
-if nmcli -t -f NAME connection show | grep -qx bmc-usb; then
-  nmcli connection modify bmc-usb ethernet.mac-address "$MAC"
-else
-  nmcli connection add type ethernet con-name bmc-usb ethernet.mac-address "$MAC" \
-    ipv4.method manual ipv4.addresses 169.254.0.18/16 ipv4.never-default yes \
-    ipv6.method disabled connection.autoconnect yes >/dev/null
-fi
-nmcli connection up bmc-usb >/dev/null
+# Match by driver, not by MAC or name: the card gives this link a new random MAC every time
+# the card itself restarts (after a power loss, a card reset or a firmware update), and the
+# name follows the PCIe layout. It is the only cdc_ether device in the machine (checked above).
+nmcli -t -f NAME connection show | grep -qx bmc-usb && nmcli connection delete bmc-usb >/dev/null
+nmcli connection add type ethernet con-name bmc-usb match.driver cdc_ether \
+  ipv4.method manual ipv4.addresses 169.254.0.18/16 ipv4.never-default yes \
+  ipv6.method disabled connection.autoconnect yes >/dev/null
+nmcli connection up bmc-usb ifname "$DEV" >/dev/null
 echo "=== check"
 ip -br addr show "$DEV"
 if ip route show default | grep -q " dev $DEV"; then echo "STOP: a default route still points to $DEV"; exit 1; fi

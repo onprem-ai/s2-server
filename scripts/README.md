@@ -57,6 +57,7 @@ system from the template in `kickstart/`:
 | `nanokvm-setup.sh <nanokvm address> <host name> --op-vault <vault>` | [02](../02-assembly.md) NanoKVM, step 3: new random admin password and the MCP key for the NanoKVM, stored in the password manager first; nobody sees either. Runs on the operator's computer. |
 | `ops-password.sh <host name> --op-vault <vault>` | [04](../04-provisioning.md) Phase 1: the random password of the OS administrator `ops` (console and `sudo`), generated and stored before the install. Touches no machine | Short |
 | `os-kickstart.sh <host name> --release <x.y> [--raid0] [--ssh-key <file>] --serve <operator address>` | [04](../04-provisioning.md) Phase 1, "The unattended install": fills `kickstart/rocky10.ks.in` for one machine and serves it to the Rocky Linux installer. The machine that boots it has both NVMe disks erased | Runs while the install runs (about 10 minutes) |
+| P | `provision-platform.sh` (`[S2_PLATFORM_RELEASE=<X.Y.Z>] run.sh platform`) | [05](../05-acceptance.md) section 4 for a machine that is control plane and inference node at once: ports 443 and 3443 in the firewall, the installer, `EXECUTION_CLASS=container`, `doctor --verify-containers` | After every acceptance check passed; needs internet; then create the first administrator at once |
 
 Hands-on tests (power loss, BMC power cycle, network failover) have no script: they
 need a person at the machine.

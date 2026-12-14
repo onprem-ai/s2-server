@@ -217,6 +217,42 @@ the usual cause. Then check the BMC cable and the front panel cable, before the 
 make them hard to reach. Only then go on
 with step 10, the GPUs.
 
+## NanoKVM (instead of the IPMI card)
+
+First used on a real build in December 2026; the steps below are what worked, the cabling
+notes are still thin. The NanoKVM-PCIe only takes power from the PCIe slot. Everything
+else goes over three cables, and each one carries one function:
+
+| Cable | Carries | Without it |
+|---|---|---|
+| HDMI, board's rear HDMI port to the NanoKVM | the remote screen | no picture |
+| USB, NanoKVM to a USB port of the board (rear port or internal header) | keyboard, mouse, virtual drive | picture, but no key arrives: the NanoKVM reports `write /dev/hidg0: i/o timeout` and its keyboard lock indicators stay "unknown" |
+| Front panel leads (power button, reset button, power LED) through the NanoKVM's breakout | power and reset from remote, power state | no remote power or reset |
+
+1. Connect its LAN port to the management network. It asks for an address by DHCP; its
+   web page has the title "NanoKVM" and the factory login `admin` / `admin`.
+2. Update its application before anything else: web page, Settings, Check for updates.
+   The agent interface (MCP: screenshots, keyboard, mouse) exists from application
+   **2.5.0** on; a NanoKVM from stock can be older.
+3. Give it a new password and switch on MCP, without anybody seeing either secret:
+
+   ```sh
+   bash scripts/nanokvm-setup.sh <nanokvm address> <host name> --op-vault <vault>
+   ```
+
+   [`nanokvm-setup.sh`](scripts/nanokvm-setup.sh) generates the password, stores it and
+   the MCP key in the password manager first (entry "<host name> - NanoKVM"), sets it,
+   and checks: new password works, factory password refused, MCP answers, SSH on the
+   NanoKVM off. The admin password is also the root password of the NanoKVM itself.
+   A lost password is reset with the NanoKVM's BOOT button.
+4. Check all three cables from remote before the lid goes on: a screenshot shows the
+   board's screen, one key press arrives (for example at the first-boot fTPM question),
+   and the power LED state follows the machine.
+
+The first boot of a new board stops at "New CPU installed ... Press Y to reset fTPM" and
+waits for a key for ever. Until the operating system and its fan control run, the two
+GPU fans get no control signal and run at full speed: loud, harmless.
+
 ## GPU fans
 
 The two fans sit in series in the GPU fan duct and feed both GPUs together

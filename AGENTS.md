@@ -76,6 +76,23 @@ commands and read every line of output yourself, nothing is lost in copying.
   as the password (a failed `sudo` or a lock screen login attempt).
 - When a `[sudo] password` prompt appears, tell the person at once: `sudo` gives up
   after 5 minutes ("timed out reading password") and the command must be typed again.
+- **During bring-up, when the person says so, feed the `sudo` password yourself.** While
+  the machine's password file from `ops-password.sh` still exists on the workstation
+  (`~/.local/state/s2-bringup/<host name>/os-ops.pw`), nobody has to type or paste
+  it: hand the file to the prompt, unseen. Only when the look of step 1 ends with the
+  `[sudo] password for ops:` line, never otherwise:
+
+  ```sh
+  ssh <host> 'tmux load-buffer -b pw - && tmux paste-buffer -d -b pw -t work && tmux send-keys -t work Enter' \
+    < ~/.local/state/s2-bringup/<host name>/os-ops.pw
+  ```
+
+  Never print, `cat` or `echo` the file. If no session exists, start it yourself,
+  detached: `ssh <host> 'tmux new -d -s work -x 200 -y 50'`. The person can still join
+  with `tmux new -A -s work`. Once the password files are deleted (end of bring-up),
+  the person types again.
+- A terminal the machine does not know (`missing or unsuitable terminal: xterm-ghostty`)
+  stops `tmux` for the person: `TERM=xterm-256color tmux new -A -s work`.
 - Run the runbook scripts only through `bash ~/s2-scripts/run.sh <step> ...`: one
   password for all steps, absolute paths, one log per step, one summary. Never chain
   steps yourself with `&&` (a timed-out password skips the rest) or `sudo bash -c`

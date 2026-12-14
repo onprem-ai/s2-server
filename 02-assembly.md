@@ -20,6 +20,9 @@ The Ryzen 9000 gives 16 PCIe 5.0 lanes for the two x16 slots, shared with M.2_2
 | M.2_2 | Empty, always | | Shares lanes with PCIEX16(G5)_2 and the USB4 ports; a disk here drops GPU 1 to x4 |
 | M.2_3 or M.2_4 | NVMe disk 2 (RAID 1 member) | Gen4 x4 | Chipset |
 
+With one GPU ([option](options/one-gpu.md)) it goes in PCIEX16(G5)_1, which then runs
+at Gen5 x16; PCIEX16(G5)_2 stays empty.
+
 The two disks are one RAID 1 mirror ([04](04-provisioning.md) Phase 1). One on CPU
 lanes and one on chipset lanes is fine for a mirror: both run at Gen4 x4.
 | PCIEX16(G4) | IPMI Expansion Card | Gen3 x1 | Chipset |
@@ -305,6 +308,17 @@ the PSU and give the header only the signal:
    lit for several minutes with a dark screen. That is normal: do not power off or reset.
    Only if it is still lit after about 10 minutes, power off and reseat the RAM. The IPMI
    card already has new passwords for both accounts from step 9.
+
+   A newly built board then stops twice and waits for a key. Both stops are expected:
+
+   | The screen says | Press | Why |
+   |---|---|---|
+   | "New CPU installed, fTPM/PSP NV corrupted or fTPM/PSP NV structure changed. Press Y to reset fTPM ... Press N to keep previous fTPM record" | **Y** | The firmware TPM is set up for this CPU. A new S2 has no disk encryption and no keys in the TPM, so nothing is lost. **N** leaves the firmware TPM switched off for this CPU |
+   | "New CPU installed! Please enter Setup to configure your system ... press F1 to enter BIOS setup" | **F1** | Opens the BIOS for step 3 |
+
+   Only on a machine that already ran with encrypted disks (a board or CPU swapped in
+   service) is **Y** not automatic: its disks then no longer unlock without the
+   recovery key. An S2 installed by this runbook has no encrypted disks.
 3. In the BIOS, on the first page (EZ Mode): set **EXPO to Disabled**, so the RAM runs
    at its JEDEC default, then **F10**. With EXPO on, the RAM can be unstable without any
    warning, and the OS installer then crashes at random places

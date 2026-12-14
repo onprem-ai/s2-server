@@ -332,6 +332,9 @@ Rocky Linux 10, as a script: `bash ~/s2-scripts/run.sh debug-tools`
   the minutes before it are on disk: how a host-wide memory thrash was diagnosed
   ([260925](learnings/260925-host-test-memory-exhaustion-thrash-crash.md),
   "Diagnosis with atop"). `sysstat` (`sar`) keeps a lighter 10-minute history.
+  atop gets `Restart=on-failure`: it can exit at its first sample during boot, and its
+  own unit never starts it again
+  ([261207](learnings/261207-atop-exits-at-boot-threads-procs.md)).
 - `htop`, `nvtop` (GPUs), `iotop` (disk per process; Rocky Linux's package is `iotop-c`) for looking live; `lsof`,
   `strace`, `tcpdump`, `ethtool`, `nvme-cli`, `smartmontools` for digging.
 
@@ -353,6 +356,9 @@ dnf install -y epel-release && dnf install -y tmux ipmitool atop sysstat htop nv
 apt-get install -y tmux ipmitool atop sysstat htop nvtop iotop \
   lsof strace tcpdump ethtool nvme-cli smartmontools        # Ubuntu 24.04
 # atop: LOGINTERVAL=30, LOGGENERATIONS=28 in /etc/sysconfig/atop (Ubuntu: /etc/default/atop)
+mkdir -p /etc/systemd/system/atop.service.d       # start atop again when it exits (261207)
+printf '[Service]\nRestart=on-failure\nRestartSec=10s\n' > /etc/systemd/system/atop.service.d/10-restart.conf
+systemctl daemon-reload
 systemctl enable --now atop sysstat
 # as ops: scroll with the mouse wheel, keep a long history
 printf 'set -g mouse on\nset -g history-limit 50000\n' > /home/ops/.tmux.conf
@@ -1100,7 +1106,13 @@ is a deliberate change ([06](06-operations.md)), not a download of "latest".
 
 `/etc/fan2go/fan2go.yaml`. Take the platform name and the NVIDIA device names from
 `fan2go detect`; the device name holds the GPU's PCI bus (`nvidia-10DE2BB5-0100` is
-the GPU at `01:00.0`), so it stays the same across reboots.
+the GPU at `01:00.0`), so it stays the same across reboots. The example is the standard
+two-GPU S2: one sensor and one curve per GPU.
+[`provision-phase-6-fan2go-config.sh`](scripts/provision-phase-6-fan2go-config.sh)
+writes them for every NVIDIA GPU on the PCI bus, so with the
+[one-GPU option](options/one-gpu.md) only `gpu0_temp` and `gpu0_curve` remain. Run it
+again after a GPU is added or removed: fan2go stops its fan controllers (both GPU fans
+at full speed) while a configured GPU is missing.
 
 ```yaml
 # GPU airflow fans for passive GPUs.

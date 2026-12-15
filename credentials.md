@@ -36,6 +36,7 @@ Any password manager works: the scripts then stop and tell you which file to sto
 | IPMI card, user `admin` | Web console, remote console, Redfish | 16 (the card stores no more) | `<host name> - IPMI` | [`scripts/bmc-set-passwords.sh`](scripts/bmc-set-passwords.sh) | By the same script, [02](02-assembly.md) IPMI and power test |
 | IPMI card, user `Administrator` | The card's second administrator, IPMI over LAN | 16 | `<host name> - IPMI`, section "Second account" | Same script | Same script |
 | OS administrator `ops` | Console login and `sudo`; SSH until every administrator has a key | 24 | `<host name> - ops sudo` | [`scripts/ops-password.sh`](scripts/ops-password.sh) | In the OS installer, [04](04-provisioning.md) Phase 1 |
+| Platform administrator `admin` | The onprem.ai control plane (port 3443), our account | 28 | `<host name> - platform admin` | [`scripts/platform-admin.sh`](scripts/platform-admin.sh) | By the same script, right after the platform install, [05](05-acceptance.md) section 4 |
 
 `root` has no password and never logs in ([04](04-provisioning.md) Phase 1, "SSH
 access"). SSH keys belong to people, not to the machine: each administrator's own key
@@ -57,6 +58,9 @@ bash scripts/bmc-set-passwords.sh <bmc address> <host name> --op-vault <vault>
 
 # 2. OS administrator: generate and store. Touches no machine.
 bash scripts/ops-password.sh <host name> --op-vault <vault>
+
+# 3. Later, right after the platform install: generate, store, create the administrator.
+bash scripts/platform-admin.sh <host name> <ssh target> --op-vault <vault>
 ```
 
 Each script prints what it did and ends with the entry name; it never prints a

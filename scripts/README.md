@@ -45,11 +45,13 @@ Rocky Linux 10 only for now; on Ubuntu 24.04 follow the runbook's Ubuntu blocks.
 | 7 | `accept-gpu-thermal.sh` | [05](../05-acceptance.md) GPU thermal, 10 minutes | Watch it |
 | 8 | `accept-short.sh` | [05](../05-acceptance.md) disk health and a short run of every long test | About 3 minutes |
 | 9 | `accept-long.sh` | [05](../05-acceptance.md) memory, disks, GPU stability | No: hours, unattended |
+| 10 | `provision-platform.sh` (`run.sh platform`) | [05](../05-acceptance.md) section 4: stops when the release or the installer changed since the last check; else ports 443 and 3443, the installer, `EXECUTION_CLASS=container`, `doctor --verify-containers` | After every acceptance check passed; needs internet. Then at once `platform-admin.sh` (below) |
 
-Three scripts run on the **operator's computer** instead (macOS or Linux), before the
-machine has an operating system. The first two make a machine's passwords without
+Four scripts run on the **operator's computer** instead (macOS or Linux), all but the
+last before the machine has an operating system. The first two make a machine's passwords without
 showing them ([credentials.md](../credentials.md)); the third installs the operating
-system from the template in `kickstart/`:
+system from the template in `kickstart/`. The last one runs later, right after the
+platform install, and creates the platform's first administrator:
 
 | Script | Runbook | Attended? |
 |---|---|---|
@@ -57,7 +59,7 @@ system from the template in `kickstart/`:
 | `nanokvm-setup.sh <nanokvm address> <host name> --op-vault <vault>` | [02](../02-assembly.md) NanoKVM, step 3: new random admin password and the MCP key for the NanoKVM, stored in the password manager first; nobody sees either. Runs on the operator's computer. |
 | `ops-password.sh <host name> --op-vault <vault>` | [04](../04-provisioning.md) Phase 1: the random password of the OS administrator `ops` (console and `sudo`), generated and stored before the install. Touches no machine | Short |
 | `os-kickstart.sh <host name> --release <x.y> [--raid0] [--ssh-key <file>] --serve <operator address>` | [04](../04-provisioning.md) Phase 1, "The unattended install": fills `kickstart/rocky10.ks.in` for one machine and serves it to the Rocky Linux installer. The machine that boots it has both NVMe disks erased | Runs while the install runs (about 10 minutes) |
-| P | `provision-platform.sh` (`[S2_PLATFORM_RELEASE=<X.Y.Z>] run.sh platform`) | [05](../05-acceptance.md) section 4 for a machine that is control plane and inference node at once: ports 443 and 3443 in the firewall, the installer, `EXECUTION_CLASS=container`, `doctor --verify-containers` | After every acceptance check passed; needs internet; then create the first administrator at once |
+| `platform-admin.sh <host name> <ssh target> --op-vault <vault>` | [05](../05-acceptance.md) section 4, "First administrator": creates the platform user `admin`, password generated unseen and stored first | At once after `run.sh platform` |
 
 Hands-on tests (power loss, BMC power cycle, network failover) have no script: they
 need a person at the machine.

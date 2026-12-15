@@ -157,39 +157,70 @@ firmware and driver versions. For every check: who performed it and when.
 
 ## 4. Hand off: install the platform
 
-Take the install command from the control plane: **Servers**, **Add Inference Node**.
-Run it as your own user; it asks for `sudo` once:
+The machine has its final address first, also when it is still in another network:
+[04](04-provisioning.md) Phase 7, "Rehearse the destination network".
+
+Two cases. Most machines run the whole platform themselves: steps 1 to 4. A machine that
+joins an existing control plane: step 1, then "Only an inference node" below.
+
+### 1. Check for changes first
+
+The platform is released often, and its installer changes independently of the releases.
+So before every install, find out what is current and whether these instructions still
+fit. `run.sh platform` does the comparison itself: it knows the release and the installer
+it was last checked against, and when either has changed it stops before it touches the
+machine. The review is yours:
+
+1. What is current: the output of the stopped step, or
+   `gh release list -R onprem-ai/platform`.
+2. Read what changed since the checked release (`CHECKED_RELEASE` in
+   [`scripts/provision-platform.sh`](scripts/provision-platform.sh)), in a checkout of
+   the platform repository:
+
+   ```sh
+   gh release view v<new> -R onprem-ai/platform          # operator notes; also every release in between
+   git diff v<checked> v<new> -- docs/guides/installation docs/architecture/installation.md release/install.sh
+   ```
+
+   Only the installer changed, not the release: compare with `origin/main` instead of
+   `v<new>`.
+
+3. Compare it with this section and with the script: install command and options,
+   requirements, ports, file paths and setting names, first setup, `doctor`.
+4. **Anything changed? Stop and tell the operator**, also when it looks harmless: what
+   changed, whether these instructions need adapting, and what you recommend (install the
+   new release, install the checked one with `S2_PLATFORM_RELEASE`, or wait). The operator
+   decides. Never adapt the install on the machine on your own.
+5. **Propose the update of this repository** in the same session, as a pull request: the
+   adapted instructions and the new `CHECKED_` values. When nothing needs adapting, the
+   new values alone. The machine record notes the release that was installed.
+
+After the operator's decision the step runs with `S2_PLATFORM_CHANGES_ACCEPTED=yes`
+(current release) or `S2_PLATFORM_RELEASE=<X.Y.Z>` (a named one).
+
+### 2. Install
+
+For a machine that is control plane and inference node at once. The step opens the
+firewall ports 443 and 3443, runs the installer, sets containers as the way models run,
+and runs `doctor`:
 
 ```sh
-curl -fsSL https://get.onprem.ai/node | sh -s -- \
-  --control-plane-gateway-address <control plane address> \
-  --control-plane-root-certificate-sha256 <fingerprint> --join-token <token>
+bash ~/s2-scripts/run.sh platform
 ```
 
-A machine that becomes the control plane and an inference node at once: one step does
-this whole section (firewall ports 443 and 3443, the installer, the container setting
-below, `doctor`):
+### 3. First administrator
+
+At once after the install, on the operator's computer: until an administrator exists,
+anybody who reaches port 3443 can create one. The user name is always **`admin`**; the
+password is generated unseen and stored first ([credentials.md](credentials.md)):
 
 ```sh
-bash ~/s2-scripts/run.sh platform                               # or: S2_PLATFORM_RELEASE=<X.Y.Z> bash ~/s2-scripts/run.sh platform
+bash scripts/platform-admin.sh <host name> <ssh target> --op-vault <vault>
 ```
 
-Then open `https://<this machine>:3443` at once and create the first administrator:
-until one exists, the setup page asks for no sign-in. By hand the install is
-`curl -fsSL https://get.onprem.ai/platform | sh`.
+This is our account. The customer gets an account of their own at handover.
 
-A GPU machine must run models in containers. Say so, so that the node reports a
-fault instead of falling back to running engines as processes:
-
-```sh
-echo 'EXECUTION_CLASS=container' >> /etc/onprem-ai/inference-node.env
-systemctl restart onprem-ai-inference-node
-onprem-ai-node doctor --verify-containers
-```
-
-The line stays through every later install and update: the installer keeps an
-existing configuration file, adds only the settings a release is missing, and never
-changes a setting it did not write. Only `onprem-ai-node uninstall` removes the file.
+### 4. Check
 
 `doctor` must report every GPU, the connection to the control plane, and its container
 verification passed (the image, a container run, and the GPUs visible inside it). In
@@ -199,6 +230,32 @@ reason codes are in the debug guide **Inference Node Container Detection**.
 Then deploy one small model and one model that uses every GPU of the machine (on a
 multi-GPU machine, a tensor-parallel one). The first proves the container path, the
 second proves peer-to-peer.
+
+### Only an inference node
+
+Take the install command from the control plane: **Servers**, **Add Inference Node**.
+Run it as your own user; it asks for `sudo` once:
+
+```sh
+curl -fsSL https://get.onprem.ai/node | sh -s -- \
+  --control-plane-gateway-address <control plane address> \
+  --control-plane-root-certificate-sha256 <fingerprint> --join-token <token>
+```
+
+A GPU machine must run models in containers. Say so, so that the node reports a
+fault instead of falling back to running engines as processes:
+
+```sh
+echo 'EXECUTION_CLASS=container' >> /etc/onprem-ai/inference-node/config.env
+systemctl restart onprem-ai-inference-node
+onprem-ai-node doctor --verify-containers
+```
+
+The line stays through every later install and update: the installer keeps an
+existing configuration file, adds only the settings a release is missing, and never
+changes a setting it did not write. Only `onprem-ai-node uninstall` removes the file.
+
+Then check as in step 4.
 
 ## 5. Acceptance certificate for the customer
 

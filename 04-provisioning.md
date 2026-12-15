@@ -1472,6 +1472,130 @@ no redundancy at all, so look at `/proc/net/bonding/bond0` after every visit to 
 rack. The inference node and Docker need nothing for the bond: Docker's networks use
 the default route, whichever port carries it.
 
+### Rehearse the destination network before the machine moves
+
+Often a machine is built in one network and used in another, with a fixed address that
+does not exist where it is built. Do not set it up on a build address and change it at
+the rack. Recreate the destination's gateway on the build network's router and give the
+machine its final address from the start. Then the bond, the platform install, its
+certificates and every restart are tested with the configuration that stays.
+
+**1. Ask for the network data early.** One list, before Phase 7:
+
+- host address with prefix length or netmask, gateway, DNS servers, time servers
+- a **second address for the IPMI card** (address, prefix length, gateway), in the
+  management network if there is one, and a third network port for it: two for the bond,
+  one for the card
+- the ports on the switch side: the board and the card have copper ports (RJ45), so a
+  switch with SFP cages needs copper transceivers
+- whether the machine may open outbound HTTPS connections: the platform install, the
+  license check, updates and model downloads need them
+- how remote support is allowed, if at all
+
+**2. Give the router a second address.** On an OpenWrt router (also GL.iNet devices),
+as `root`. The address is the destination's gateway address; the router then plays that
+gateway, and forwards and translates to the internet as for its own network.
+
+First look. Stop if the destination network overlaps with the build network or with a
+network the router reaches another way (a VPN): its own traffic would go to the wrong
+place.
+
+```sh
+ip addr show dev br-lan                                    # the LAN bridge and its present address
+ip route                                                   # no entry may overlap <destination network>
+ping -c 2 <gateway>                                        # must not answer
+uci show firewall | grep -E "zone|masq|forward"            # zone lan covers br-lan, zone wan has masq 1
+```
+
+Then add the address:
+
+```sh
+ip addr add <gateway>/<prefix length> dev br-lan           # the stand-in gateway
+```
+
+- **Runtime only, on purpose:** nothing is saved, so a restart of the router removes the
+  address. If the machine suddenly has no gateway, look here first.
+- The router's DNS server answers on the new address too. Use it as the stand-in DNS
+  server. The router hands out no DHCP addresses in this network; the machine does not
+  need any.
+- Other computers on the build network reach the machine through the router, as long as
+  it is their default gateway. A computer whose VPN claims the same range does not.
+- Tested with OpenWrt 21.02.
+
+Check from another computer: `ping <gateway>` and `dig get.onprem.ai @<gateway>` answer.
+
+**3. Move the machine** with the bond step above: the final address, prefix length and
+gateway, and `S2_DNS=<gateway>` as the stand-in. Have the BMC's remote console open
+first. On a first run the address changes at the reboot; then run the step again without
+variables. On a machine that already has the bond it changes at once.
+
+- The first SSH login at the new address asks about an unknown host key. It must be the
+  key the machine had before: compare `ssh-keyscan -t ed25519 <host address> | ssh-keygen -lf -`
+  with the fingerprint from the old address. Never accept it blind.
+- Check the link speed of both ports, not only that there is a link:
+  `ethtool lan10g | grep Speed`, the same for `lan2g5`. A 2.5 GbE port at 100 Mbit/s
+  usually means a damaged or four-wire cable, or an old switch port. Do not ship that
+  cable.
+
+**4. Install the platform only now** ([05](05-acceptance.md) section 4). The control
+plane's certificates name the machine's addresses. They follow a later change, but with
+the final address in place nothing has to change at the destination. Finish everything
+that downloads (release, images, model weights) while the internet is fast and certain.
+
+**5. Rehearse without internet.** The destination's internet access can be missing,
+filtered or down. Block it on the router, restart the machine, and check that the
+control plane shows the node as connected and that every deployed model answers.
+(This step is **not yet tested**; it is for routers with `iptables`, OpenWrt up to 21.02.
+Newer ones use `nftables`.) Work from a computer in the build network: connections from
+any other network, a VPN included, drop too. Keep the BMC's remote console open.
+
+```sh
+# on the router, as root
+iptables -I FORWARD 1 -s <destination network> ! -d <build network> -m comment --comment offline-rehearsal -j REJECT
+iptables -I INPUT 1 -s <destination network> -p udp --dport 53 -m comment --comment offline-rehearsal -j REJECT
+iptables -I INPUT 1 -s <destination network> -p tcp --dport 53 -m comment --comment offline-rehearsal -j REJECT
+iptables -S | grep offline-rehearsal                       # three rules
+```
+
+**Prove that the machine is offline before the restart**, on the machine. Before the
+block, `curl -m 6 -sS -o /dev/null https://1.1.1.1` succeeds. After it, that command
+(forwarding, without DNS) and `getent hosts get.onprem.ai` (DNS) must both fail, while
+`ping <gateway>` answers. A test with a host name alone proves nothing: it also fails
+when only DNS is blocked. Do not put the block and the restart into one
+script: when the block fails, the restart still runs, and the test looks passed
+although the machine was online. Afterwards remove the rules (the same commands with
+`-D FORWARD` and `-D INPUT` instead of `-I FORWARD 1` and `-I INPUT 1`) and check that
+the internet is back.
+
+**6. At the destination** only the stand-ins change:
+
+- **DNS servers:** the bond step with the real ones, without a reboot:
+
+  ```sh
+  S2_ADDRESS=<host address>/<prefix length> S2_GATEWAY=<gateway> S2_DNS=<dns server> \
+    bash ~/s2-scripts/run.sh bond
+  ```
+
+- **Time servers,** when the destination has its own or blocks public ones: the clock
+  must stay right ("Firewall and time" below). Rocky Linux: `server <time server> iburst`
+  in `/etc/chrony.conf` in place of the `pool` line, `systemctl restart chronyd`, check
+  with `chronyc sources`. Ubuntu 24.04: `NTP=<time server>` in
+  `/etc/systemd/timesyncd.conf`, `systemctl restart systemd-timesyncd`, check with
+  `timedatectl timesync-status`.
+- **Both ports:** link and speed, then the failover test again, on the real switches.
+- **The IPMI card's address:** the card asks for one by DHCP until it gets a fixed one.
+  Without DHCP it has none, but the machine still reaches it over its USB link ("The
+  IPMI card's USB link" below; `run.sh bmc-usb` must have run). Open the card's web page
+  through the machine and set the fixed address there (**not yet tested** this way):
+
+  ```sh
+  ssh -L 8443:169.254.0.17:443 ops@<host address>          # then open https://localhost:8443
+  ```
+
+**7. Clean up the build network** when the machine is shut down for the move:
+`ip addr del <gateway>/<prefix length> dev br-lan` on the router, and
+`iptables -S | grep offline-rehearsal` prints nothing.
+
 ### The IPMI card's USB link
 
 The card's internal USB cable gives the host a small network link to the card: ASUS's

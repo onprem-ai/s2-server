@@ -100,6 +100,21 @@ if grep -q '^md' /proc/mdstat; then
   chk "mdadm reports somewhere" 'grep -qE "^(MAILADDR|PROGRAM)" /etc/mdadm.conf /etc/mdadm/mdadm.conf 2>/dev/null' ""
 fi
 
+# Disk encryption (04 Phase 1): one LUKS2 device under /, opened by the TPM at boot and by
+# the recovery passphrase, and by nothing else.
+LUKS=$(lsblk -sno KNAME,FSTYPE "$(findmnt -no SOURCE /)" 2>/dev/null | awk '$2 == "crypto_LUKS" {print "/dev/"$1; exit}')
+if [ -n "$LUKS" ]; then
+  chk "disks encrypted (LUKS2)" 'cryptsetup isLuks --type luks2 "$LUKS"' "$LUKS"
+  TS=$(command -v clevis >/dev/null && clevis luks list -d "$LUKS" 2>/dev/null | awk -F: '/tpm2.*"pcr_ids":"7"/{print $1; exit}')
+  chk "disks bound to the TPM (PCR 7)" '[ -n "$TS" ]' "key slot ${TS:-none}"
+  chk "the TPM unlocks the disks now" '[ -n "$TS" ] && clevis luks pass -d "$LUKS" -s "$TS" >/dev/null 2>&1' "else the next boot waits for the passphrase at the console: run.sh disk-encryption"
+  K=$(cryptsetup luksDump "$LUKS" 2>/dev/null | awk '/^Keyslots:/{f=1; next} /^[A-Z]/{f=0} f && /^  [0-9]+: /{n++} END{print n+0}')
+  chk "two key slots: recovery passphrase, TPM" '[ "$K" = 2 ]' "$K  (more: the install passphrase is still there, run.sh disk-encryption)"
+  chk "initramfs carries the Clevis unlocker" 'lsinitrd 2>/dev/null | grep -q "^clevis"' ""
+else
+  bad "disks encrypted (LUKS2)" "no: / is not on an encrypted device. Encryption is chosen at the install (04 Phase 1)"
+fi
+
 chk "sshd: no root login" '[ "$(sshd -T | awk "/^permitrootlogin /{print \$2}")" = no ]' "$(sshd -T | awk '/^permitrootlogin /{print $2}')"
 info "sshd: password login" "$(sshd -T | awk '/^passwordauthentication /{print $2}')"
 chk "root has no password" '[[ "$(getent shadow root | cut -d: -f2)" == "!"* || "$(getent shadow root | cut -d: -f2)" == "*"* ]]' ""

@@ -10,7 +10,7 @@ pass() { printf 'PASS  %-38s %s\n' "$1" "$2"; }
 bad()  { printf 'FAIL  %-38s %s\n' "$1" "$2"; fail=$((fail+1)); }
 info() { printf 'INFO  %-38s %s\n' "$1" "$2"; }
 chk()  { if eval "$2"; then pass "$1" "$3"; else bad "$1" "$3"; fi; }
-for tool in lsblk findmnt awk grep rpm systemctl getenforce firewall-cmd; do
+for tool in lsblk findmnt awk grep rpm systemctl getenforce firewall-cmd blkid cryptsetup; do
   command -v "$tool" >/dev/null || { echo "STOP: '$tool' is not installed; this is not a Rocky Linux 10 minimal install."; exit 98; }
 done
 . /etc/os-release
@@ -90,6 +90,19 @@ fi
 chk "/boot/efi about 1 GB" 'awk -v g="$(gib /boot/efi)" "BEGIN{exit !(g>=0.9 && g<=1.1)}"' "$(gib /boot/efi) GiB"
 chk "/boot about 2 GB" 'awk -v g="$(gib /boot)" "BEGIN{exit !(g>=1.9 && g<=2.1)}"' "$(gib /boot) GiB"
 chk "/boot/efi is FAT" '[ "$(findmnt -no FSTYPE /boot/efi)" = vfat ]' "$(findmnt -no FSTYPE /boot/efi)"
+# Encryption: LVM sits on one LUKS2 device on the large array, and the TPM unlocks it.
+LUKS=$(lsblk -sno KNAME,FSTYPE "$(src /)" 2>/dev/null | awk '$2 == "crypto_LUKS" {print "/dev/"$1; exit}')
+chk "/ on an encrypted device (LUKS2)" '[ -n "$LUKS" ] && cryptsetup isLuks --type luks2 "$LUKS"' "${LUKS:-none}"
+chk "one encrypted device" '[ "$(blkid -t TYPE=crypto_LUKS -o device | grep -c .)" = 1 ]' "$(blkid -t TYPE=crypto_LUKS -o device | tr '\n' ' ')"
+chk "/boot and /boot/efi not encrypted" '! lsblk -sno FSTYPE "$(src /boot)" "$(src /boot/efi)" | grep -qx crypto_LUKS' ""
+SWD=$(swapon --show=NAME --noheadings 2>/dev/null | head -1)
+chk "swap on the encrypted device" '[ -n "$SWD" ] && lsblk -sno FSTYPE "$SWD" | grep -qx crypto_LUKS' "$SWD"
+chk "TPM 2.0 present" '[ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ]' "tpm_version_major: $(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)"
+B=''; [ -n "$LUKS" ] && command -v clevis >/dev/null && B=$(clevis luks list -d "$LUKS" 2>/dev/null | tr '\n' ' ')
+chk "disks bound to the TPM (PCR 7)" 'grep -q "tpm2.*\"pcr_ids\":\"7\"" <<<"$B"' "$B"
+K=''; [ -n "$LUKS" ] && K=$(cryptsetup luksDump "$LUKS" 2>/dev/null | awk '/^Keyslots:/{f=1; next} /^[A-Z]/{f=0} f && /^  [0-9]+: /{n++} END{print n+0}')
+if [ "$K" = 2 ]; then info "key slots" "2: after run.sh disk-encryption these are the recovery passphrase and the TPM"
+else info "key slots" "$K: run.sh disk-encryption sets the recovery passphrase and removes the install passphrase (04 Phase 1)"; fi
 chk "/ is XFS on LVM" '[ "$(findmnt -no FSTYPE /)" = xfs ] && lsblk -sno TYPE "$(src /)" | grep -qx lvm' "$(findmnt -no FSTYPE /) on $(src /)"
 info "/ size" "$(gib /) GiB"
 SW=$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | tr '\n' ' ')

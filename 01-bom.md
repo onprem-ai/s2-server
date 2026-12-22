@@ -11,12 +11,12 @@ machine. [bom.csv](bom.csv) is the same list for ordering.
 |---|---|---|---|---|---|
 | 1 | Mainboard | ASUS ProArt X870E-CREATOR WIFI (AM5, X870E) | 1 | - | Two CPU x16 slots that run x8/x8; manuals in [`hardware/mainboard/`](hardware/mainboard/) |
 | 2 | CPU | AMD Ryzen 9 9900X, 12 cores | 1 | - | 16 PCIe 5.0 lanes for the two GPU slots |
-| 3 | CPU cooler | Thermalright Peerless Assassin 120 Mini, black (air, 135 mm high, one 120 mm PWM fan) | 1 | - | Must hold the CPU below 95 C during a GPU burn (it reaches 84 to 85 C); fits the chassis's 137 mm cooler limit ([`hardware/cpu-cooler/`](hardware/cpu-cooler/)) |
+| 3 | CPU cooler | Thermalright Peerless Assassin 120 Mini, black (air, 135 mm high, one 120 mm PWM fan) | 1 | - | Must hold the CPU below 95 C during a GPU burn (it reaches 84 to 85 C); fits the chassis's 148 mm cooler limit ([`hardware/cpu-cooler/`](hardware/cpu-cooler/)) |
 | 4 | RAM | 32 GB DDR5 module, non-ECC, any brand (64 GB in total) | 2 | Any | One module per channel; EXPO only after a memory test ([03](03-bring-up.md)). Tested: Kingston FURY Beast KF560C30-32 |
 | 5 | GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition (`10de:2bb5`), 96 GB, passive | 2 | - | 1 with the [one-GPU option](options/one-gpu.md). No fans of its own: needs items 9 and 17. 267 mm long, 111 mm high, dual slot |
 | 6 | NVMe disk 1 | WD_BLACK SN7100 2 TB NVMe by Sandisk (PCIe Gen4 x4, M.2 2280, TLC, 1200 TBW, 5-year warranty) | 1 | WDS200T4X0E | Goes in M.2_1. RAID 1 mirror with item 7: 2 TB usable for system, weights and images |
 | 7 | NVMe disk 2 | WD_BLACK SN7100 2 TB NVMe by Sandisk (same as item 6) | 1 | WDS200T4X0E | Goes in M.2_3 or M.2_4, never M.2_2 ([slot plan](02-assembly.md#slot-plan)). Same model and size as item 6 |
-| 8 | Chassis | SilverStone RM4A (4U rackmount) | 1 | SST-RM4A | Fan positions: 3x 120 mm front, 2x 80 mm rear (item 18). Limits: GPU 424 mm long, 113 mm high; CPU cooler 137 mm; PSU 255 mm ([`hardware/chassis/`](hardware/chassis/)) |
+| 8 | Chassis | SilverStone RM4A (4U rackmount) | 1 | SST-RM4A | Fan positions: 3x 120 mm front, 2x 80 mm rear (item 18). Built without the chassis's expansion card retainer (the GPU fan duct, item 17, holds the GPUs). Limits then: GPU 424 mm long, 154 mm high; CPU cooler 148 mm; PSU 255 mm ([`hardware/chassis/`](hardware/chassis/)) |
 | 9 | GPU fans | Arctic S12038-8K (120x38 mm, 2.2 A at 12 V) | 2 | - | In series in the GPU fan duct (item 17), front to back, feeding both GPUs; powered from the PSU, not from a board header |
 | 10 | Fan power adapters | CRJ Electronics 15-Pin SATA to 4-Pin PWM Fan Power Adapter Cable (25 cm, 20 AWG) | 2 | [4063](https://crjelectronics.com/products/4063?variant=40226517155928) (UPC 850028770092) | One per GPU fan: 12 V from the PSU's SATA connector, PWM and tach passed through from the board header ([02](02-assembly.md), "GPU fans") |
 | 11 | PSU | Seasonic PRIME PX-2200 (ATX 3.1, 2200 W, single +12 V rail, fully modular) | 1 | PRIME-PX-2200-ATX30 | 200 to 240 V input only; two native 12V-2x6 cables; 210 mm long; datasheet and manuals in [`hardware/psu/`](hardware/psu/) |
@@ -25,7 +25,7 @@ machine. [bom.csv](bom.csv) is the same list for ordering.
 | 14 | Network | On board: Marvell AQC113 10 GbE, Intel I226-V 2.5 GbE | 0 | | Both ports cabled, one active-backup bond ([04](04-provisioning.md) Phase 7) |
 | 15 | Network cables | Cat6a for 10 GbE, one more for the KVM | 3 | - | Server (2) and KVM (1) |
 | 16 | UPS (optional) | 1.5 kW or more, pure sine output | 1 | - | |
-| 17 | GPU fan duct | Custom 3D-printed part in front of both GPUs, holds both GPU fans in series | 1 | STL in [`hardware/gpu-fan-duct/`](hardware/gpu-fan-duct/) (-) | Print in Prusament PETG V0 (UL94 V-0, self-extinguishing), natural or black |
+| 17 | GPU fan duct | Custom 3D-printed part in front of both GPUs, holds both GPU fans in series and holds the GPUs in place (no expansion card retainer) | 1 | STL in [`hardware/gpu-fan-duct/`](hardware/gpu-fan-duct/) (-) | Print in Prusament PETG V0 (UL94 V-0, self-extinguishing), natural or black |
 | 18 | Rear fans | Arctic P8 Max, black (80 mm, PWM, 500 to 5000 rpm, 0.19 A) | 2 | ACFAN00286A | The chassis's two 80 mm rear positions, behind the CPU, blowing out; on board headers ([`hardware/rear-fans/`](hardware/rear-fans/)) |
 | 19 | Rack rails (optional) | SilverStone RMS05-22 (ball-bearing slide rails, 611 mm, 2.8 kg) | 1 kit | SST-RMS05-22 | Only for rack mounting. The RM4A takes no standard rails: this kit only. Rack hole distance 595 to 936 mm ([`hardware/rack-rails/`](hardware/rack-rails/)) |
 | 20 | Chassis fans, front | 120 mm PWM fan, lower power than the GPU fans (model -) | 2 | - | Front positions of the chassis (item 8), blowing in (front to back); on board headers. |

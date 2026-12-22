@@ -19,8 +19,8 @@ Downloaded 2026-10-24 from SilverStone.
 | Item | Limit or value | S2 part | Fits |
 |---|---|---|---|
 | Graphics card length | 424 mm (front fans and radiator count against it) | RTX PRO 6000 Server Edition, 267 mm | Yes; leaves about 157 mm for the GPU fan duct and its two fans |
-| Graphics card height, with the expansion card retainer and its clip | 113 mm | 111 mm | Yes, by 2 mm; 139 mm without the clip, 154 mm without the retainer |
-| CPU cooler height | 137 mm with the expansion card retainer, 148 mm without | Peerless Assassin 120 Mini, 135 mm | Yes, by 2 mm |
+| Graphics card height | 154 mm without the expansion card retainer (the S2 build); 113 mm with the retainer and its clip, 139 mm with the retainer and no clip | 111 mm | Yes |
+| CPU cooler height | 148 mm without the expansion card retainer (the S2 build); 137 mm with it | Peerless Assassin 120 Mini, 135 mm | Yes, by 13 mm |
 | PSU length | 255 mm | PX-2200, 210 mm | Yes |
 | Motherboard | Up to SSI-EEB | ATX | Yes |
 | Expansion slots | 8 | 2 GPUs (dual slot) and the IPMI card | Yes |
@@ -30,6 +30,12 @@ Downloaded 2026-10-24 from SilverStone.
 | Size, weight | 440 x 176 x 446 mm (W x H x D), 7.63 kg | | |
 | Slide rails | No standard rails fit: only SilverStone RMS05-22 (optional), for racks with 595 to 936 mm between mounting holes | [rack-rails](../rack-rails/) | |
 
+**The S2 is built without the expansion card retainer.** That is the chassis's metal
+cross bar above the cards, with the plastic clips that press on the graphics cards.
+The 3D-printed [GPU fan duct](../gpu-fan-duct/) is strong and holds both GPUs firmly in
+place, so the retainer is not needed: take it out of the chassis
+([02](../../02-assembly.md), step 5). Without it the chassis's higher limits apply:
+148 mm for the CPU cooler, 154 mm for the graphics cards.
+
 The manual allows the CPU cooler to protrude past the board by up to 15 mm towards the
-PSU. Hard drives mounted on the expansion card retainer reduce the cooler height
-limit further; the S2 has none.
+PSU.

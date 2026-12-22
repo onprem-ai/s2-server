@@ -96,6 +96,13 @@ SW=$(swapon --show=NAME,SIZE --noheadings 2>/dev/null | tr -s ' ' | tr '\n' ' ')
 chk "swap active" '[ -n "$SW" ]' "$SW"
 info "array list" "$(awk '/^md/{print $1": "$4}' /proc/mdstat | tr '\n' ' ')"
 
+# Secure Boot on stops the NVIDIA module of Phase 3 from loading (03 Bring-up, section 5).
+SB=$(mokutil --sb-state 2>/dev/null | head -1)
+case "$SB" in
+  *enabled*) info "Secure Boot" "enabled: before Phase 3 set Boot, Secure Boot, OS Type to 'Other OS' (03 section 5), or take the MOK route (03)";;
+  *) info "Secure Boot" "${SB:-state not readable (mokutil missing)}";;
+esac
+
 # Units that failed at start. Until Phase 7 ("The IPMI card's USB link") gives the card's
 # USB network link a fixed address, the installer's profile tries DHCP on it at every
 # boot and NetworkManager-wait-online gives up after a minute: expected at this point.

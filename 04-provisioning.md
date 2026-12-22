@@ -343,7 +343,7 @@ What the kickstart sets, for reference:
 
 | Item | Value |
 |---|---|
-| Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest) |
+| Packages | "Minimal Install" of the release on the stick plus `tmux` (the shared session of step 6 needs it), from that release's own package tree (Phase 2 then updates to the newest) |
 | Disks | The two NVMe disks only; RAID 1 as in the table above, or RAID 0 with `--raid0` |
 | Volumes | LVM group `rl`: `/` (XFS, all the space) and swap (sized from the RAM) |
 | Accounts | root locked and refused over SSH (`PermitRootLogin no`); `ops` in `wheel` with the password from the password manager and the given SSH key |

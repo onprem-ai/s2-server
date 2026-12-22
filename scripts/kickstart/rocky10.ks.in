@@ -61,6 +61,8 @@ fi
 # No desktop, no Cockpit, no Podman: "Minimal Install".
 %packages
 @^minimal-environment
+# The shared session of the first check (AGENTS.md) needs it before any later step runs.
+tmux
 %end
 
 # What installed this machine, for the machine record and for scripts/os-install-check.sh.

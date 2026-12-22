@@ -166,6 +166,13 @@ a person at the console.
 
 PCIe ACS has no setting on this board.
 
+Set these before the operating system is installed. Set later, two of them show up in
+the running system: with Wi-Fi and Bluetooth switched off the PCI bus numbers move, and
+the network ports get new names (`enp13s0` becomes `enp12s0`, for example); and as long
+as OS Type is still "Windows UEFI mode", Secure Boot is on and the NVIDIA module of
+[04](04-provisioning.md) Phase 3 does not load. Check from Linux:
+`mokutil --sb-state` must answer `SecureBoot disabled`.
+
 On the S2, CSM stays on: the IPMI card's video only works through CSM (section 2), and
 with CSM on, Secure Boot is off. CSM can hide Resizable BAR on ASUS boards: after the
 change, check that both GPUs still get their large BAR (`Region 1` in the inventory of

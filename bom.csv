@@ -1,6 +1,6 @@
 item,part,model,qty,part_number,notes
 1,Mainboard,ASUS ProArt X870E-CREATOR WIFI,1,,
-2,CPU,AMD Ryzen 9 9900X,1,,
+2,CPU,AMD Ryzen 9 9900X,1,,option: Ryzen 9 9950X with SilverStone XED120S cooler (options/cpu-16-core.md)
 3,CPU cooler,Thermalright Peerless Assassin 120 Mini Black,1,,135 mm high; chassis limit 148 mm (no expansion card retainer)
 4,RAM,DDR5 32 GB non-ECC (any brand; 64 GB total),2,,one per channel
 5,GPU,NVIDIA RTX PRO 6000 Blackwell Server Edition 96 GB,2,,passive

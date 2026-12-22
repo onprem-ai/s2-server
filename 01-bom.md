@@ -10,7 +10,7 @@ machine. [bom.csv](bom.csv) is the same list for ordering.
 | # | Part | Model | Qty | Part number | Notes |
 |---|---|---|---|---|---|
 | 1 | Mainboard | ASUS ProArt X870E-CREATOR WIFI (AM5, X870E) | 1 | - | Two CPU x16 slots that run x8/x8; manuals in [`hardware/mainboard/`](hardware/mainboard/) |
-| 2 | CPU | AMD Ryzen 9 9900X, 12 cores | 1 | - | 16 PCIe 5.0 lanes for the two GPU slots |
+| 2 | CPU | AMD Ryzen 9 9900X, 12 cores | 1 | - | 16 PCIe 5.0 lanes for the two GPU slots. Option: the 16-core Ryzen 9 9950X, only together with the SilverStone XED120S cooler ([option](options/cpu-16-core.md)) |
 | 3 | CPU cooler | Thermalright Peerless Assassin 120 Mini, black (air, 135 mm high, one 120 mm PWM fan) | 1 | - | Must hold the CPU below 95 C during a GPU burn (it reaches 84 to 85 C); fits the chassis's 148 mm cooler limit ([`hardware/cpu-cooler/`](hardware/cpu-cooler/)) |
 | 4 | RAM | 32 GB DDR5 module, non-ECC, any brand (64 GB in total) | 2 | Any | One module per channel; EXPO only after a memory test ([03](03-bring-up.md)). Tested: Kingston FURY Beast KF560C30-32 |
 | 5 | GPU | NVIDIA RTX PRO 6000 Blackwell Server Edition (`10de:2bb5`), 96 GB, passive | 2 | - | 1 with the [one-GPU option](options/one-gpu.md). No fans of its own: needs items 9 and 17. 267 mm long, 111 mm high, dual slot |
@@ -41,7 +41,7 @@ Tested with Rocky Linux 10.2 (kernel 6.12) and Ubuntu 24.04 (kernel 6.17).
 | Part | Model |
 |---|---|
 | Board | ASUS ProArt X870E-CREATOR WIFI (AM5, X870E) |
-| CPU | AMD Ryzen 9 9900X, 12 cores |
+| CPU | AMD Ryzen 9 9900X, 12 cores ([16-core option](options/cpu-16-core.md), not built yet) |
 | RAM | 2x 32 GB DDR5 (two modules, one per channel) |
 | GPUs | 2x NVIDIA RTX PRO 6000 Blackwell Server Edition (`10de:2bb5`, passive, 600 W stock) |
 | Storage | 2x 2 TB WD SN7100 NVMe in one RAID 1 mirror ([RAID 0 option](options/raid0-compute-only.md) for compute-only nodes) |

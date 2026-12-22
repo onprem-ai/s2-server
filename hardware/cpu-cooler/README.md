@@ -20,3 +20,7 @@ Downloaded 2026-10-24 from Thermalright.
 During a GPU burn the CPU reaches 84 to 85 C (Ryzen limit 95 C), from the burn's own
 CPU threads; set a steeper CPU fan curve in the BIOS
 ([04](../../04-provisioning.md) Phase 6).
+
+Thermalright states no wattage rating for this cooler. For the 16-core Ryzen 9 9950X
+(up to 230 W) the S2 takes the SilverStone XED120S instead, 145 mm high and rated for
+240 W: [option](../../options/cpu-16-core.md).

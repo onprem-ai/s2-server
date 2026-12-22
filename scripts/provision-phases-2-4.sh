@@ -26,7 +26,8 @@ sed -i -e 's/^upgrade_type *=.*/upgrade_type = security/' \
        -e 's/^reboot *=.*/reboot = never/' /etc/dnf/automatic.conf
 grep -E '^(upgrade_type|apply_updates|reboot) *=' /etc/dnf/automatic.conf
 systemctl enable --now dnf-automatic.timer
-dnf install -y ipmitool
+# The inventory below needs lspci and dmidecode; a fresh install has neither.
+dnf install -y ipmitool pciutils dmidecode
 
 NEWEST=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -1)
 if [ "$NEWEST" != "$(uname -r)" ]; then

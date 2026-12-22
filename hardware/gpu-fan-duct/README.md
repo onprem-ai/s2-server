@@ -7,6 +7,10 @@ pushes enough air through the dense fin stacks of the passive GPUs. The one air 
 feeds **both GPUs at the same time**; there is no fan per GPU. Assembly:
 [02](../../02-assembly.md), steps 12 and 13.
 
+The duct is also what **holds the two GPUs in place**. It is strong and keeps both
+cards firmly seated, so the S2 is built without the chassis's expansion card retainer
+(the metal cross bar with the plastic card clips, [chassis](../chassis/)).
+
 What follows from the series layout:
 
 - Both fans must blow in the same direction, towards the GPUs. One turned the other

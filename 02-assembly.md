@@ -90,7 +90,11 @@ Start with the mainboard outside the chassis, on its box or the anti-static mat.
    (see the [slot plan](#slot-plan)): M.2_1 has its own CPU lanes; M.2_2 shares its lanes
    with the second GPU slot, so a disk there drops GPU 1 from x8 to x4; M.2_3 and M.2_4
    hang off the chipset and take nothing from the GPUs.
-5. **Mainboard into the chassis**, I/O shield first if the case needs one. The two
+5. **Mainboard into the chassis**, I/O shield first if the case needs one. First take
+   the chassis's expansion card retainer out (the metal cross bar with the plastic card
+   clips, four screws): the S2 is built without it, the GPU fan duct holds the GPUs
+   (step 12), and without it the CPU cooler has 148 mm of height
+   ([chassis](hardware/chassis/README.md)). The two
    80 mm rear fans (Arctic P8 Max) in the chassis's rear positions behind the CPU,
    blowing out; their cables to two free chassis fan headers, not the two headers kept
    for the GPU fans (step 8).
@@ -115,7 +119,8 @@ Start with the mainboard outside the chassis, on its box or the anti-static mat.
 11. **GPU power cables** into the GPUs: the cables laid in step 7, one per GPU (below),
     before the fan duct blocks the connectors. Each one fully clicked in.
 12. **GPU fan duct** in front of the two GPUs: the 3D-printed part that holds both fans
-    in series ([`hardware/gpu-fan-duct/`](hardware/gpu-fan-duct/)).
+    in series ([`hardware/gpu-fan-duct/`](hardware/gpu-fan-duct/)). It also holds the
+    two GPUs firmly in place; the expansion card retainer stays out (step 5).
 13. **GPU fans** in the duct, one directly behind the other, both blowing towards the
     GPUs (front to back; check the arrow on each frame). Connect them to the cables
     from step 8.

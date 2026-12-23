@@ -1,7 +1,7 @@
 # 06 Operations: day 2
 
 What happens to a running S2 after the handoff: planned driver and kernel changes, and
-what to do when a GPU or an NVMe disk fails. The BMC recovery steps (KVM stuck, card restart) are in
+what to do when a GPU or an NVMe disk fails or the machine asks for its disk passphrase. The BMC recovery steps (KVM stuck, card restart) are in
 [03 Bring-up](03-bring-up.md).
 
 ## Planned driver or kernel change
@@ -65,3 +65,51 @@ Replace the failed one on a planned visit, soon: a second failure loses everythi
    loader on it (`dpkg-reconfigure grub-efi-amd64`). Rocky Linux 10's ESP is itself a
    mirror and resyncs with the rest.
 5. Record the new serial in the machine record.
+
+The encryption sits above the mirror ([04](04-provisioning.md) Phase 1, "Disk
+encryption"): nothing in these steps changes, no passphrase is needed, and the new disk
+receives encrypted data. The failed disk holds only encrypted data and can go back to
+the supplier as it is.
+
+## When the machine asks for the disk passphrase
+
+Sign: after a restart the machine is not reachable, and the remote console shows a
+passphrase prompt (Rocky Linux 10: `Please enter passphrase for disk ...`). The TPM did not open the encrypted disks
+([04](04-provisioning.md) Phase 1, "Disk encryption"). Causes: a BIOS update that left
+the Secure Boot state changed or reset the firmware TPM ([03](03-bring-up.md)
+section 6), a changed Secure Boot setting, a replaced board or CPU.
+
+1. If a BIOS setting is the cause, set it back first ([03](03-bring-up.md) section 5)
+   and restart: with the old Secure Boot state the TPM opens the disks again and
+   nothing else is needed.
+2. Otherwise type the recovery passphrase at the remote console, from the password
+   manager entry `<host name> - disk recovery` ([credentials.md](credentials.md)). The
+   console types on a US keyboard layout; the passphrase has no characters that differ
+   between layouts. The machine boots.
+3. Bind the TPM anew, with the passphrase from a file, not typed:
+
+   ```sh
+   op read "op://<vault>/<host name> - disk recovery/password" | ssh ops@<host address> 'umask 077; cat > os-disk.pw'   # operator's computer
+   bash ~/s2-scripts/run.sh disk-encryption                                                                          # on the machine
+   ```
+
+   Ubuntu 24.04: `clevis luks unbind -d /dev/<md array> -s <slot>` (the slot from
+   `clevis luks list`), then the `clevis luks bind` and `update-initramfs` lines of
+   [04](04-provisioning.md) Phase 1.
+4. Restart once with the remote console open: the machine must reach the login prompt
+   with nobody typing. Note the event in the machine record.
+
+A replaced board or CPU has a new TPM: steps 2 to 4. Disks moved into another machine
+open only with the recovery passphrase, then steps 3 and 4 there.
+
+## When a machine is retired
+
+Destroy the key slots of the encrypted device; without them the data on both disks
+cannot be read again, by anyone, and the passphrase in the password manager opens
+nothing:
+
+```sh
+cryptsetup erase /dev/<md array>      # asks for confirmation; the machine does not boot afterwards
+```
+
+Then delete the password manager entry.

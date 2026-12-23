@@ -30,7 +30,7 @@ dies after one minute costs the whole night.
 | GPU thermal | Both GPUs at full load for 10 minutes ([04](04-provisioning.md) Phase 6, "Verify under load") | Below 80 C, no thermal slowdown, fans ramp up and back down; `systemctl stop fan2go` sends both fans to full speed |
 | GPU stability | The GPU burn container below on both GPUs for 1 hour | No Xid in `dmesg`, both GPUs still listed, no `AER:` lines |
 | Disks | `smartctl -a /dev/nvme0` and `/dev/nvme1`; a `fio` write and read pass on the mirror (TODO: exact job) | No media errors on either disk; the mirror fully synced (`/proc/mdstat` all `[UU]`) before the test |
-| Power loss | Pull the power cord while idle, plug it back in | The machine powers on by itself (BIOS "Restore AC power loss") and comes back with both GPUs |
+| Power loss | Pull the power cord while idle, plug it back in | The machine powers on by itself (BIOS "Restore AC power loss"), opens its encrypted disks from the TPM with nobody typing, and comes back with both GPUs |
 | BMC | Power cycle through the BMC (`ipmitool ... chassis power cycle`), remote console during POST | The machine comes back; POST visible on the remote console |
 | Network failover | Pull each cable in turn during a ping ([04](04-provisioning.md) Phase 7) | At most a packet or two lost |
 
@@ -104,6 +104,9 @@ nvidia-smi topo -m                                        # how the GPUs connect
 dmesg | grep -iE 'NVRM: Xid|IO_PAGE_FAULT|AER:' | tail    # nothing
 cat /proc/mdstat                                          # every array [UU], no resync running (04 Phase 1)
 systemctl is-active mdmonitor                             # Rocky Linux 10: active, with MAILADDR or PROGRAM set
+lsblk -sno TYPE "$(findmnt -no SOURCE /)" | tr '\n' ' '    # lvm crypt raid1 part disk ...: / is on the encrypted mirror (04 Phase 1)
+clevis luks list -d "$(blkid -t TYPE=crypto_LUKS -o device)"   # one line: tpm2, "pcr_ids":"7"
+cryptsetup luksDump "$(blkid -t TYPE=crypto_LUKS -o device)" | grep -c ': luks2'   # 2: recovery passphrase and TPM, no install passphrase
 ip route | grep default                                   # default route on bond0 only, never the card's USB link (04 Phase 7)
 sshd -T | grep -iE '^(permitrootlogin|passwordauthentication) '   # permitrootlogin no; password login yes or no as chosen (04 Phase 1)
 docker version --format '{{.Server.APIVersion}}'          # 1.44 or later

@@ -23,8 +23,13 @@
 #                      copy on it is deleted when the serving ends.
 #
 # Needs the password file of scripts/ops-password.sh; the password goes into the
-# kickstart only as a SHA-512 hash and is never shown. The kickstart file is written to
-# $S2_SECRETS_DIR/<host name>/kickstart/ks.cfg. Safe to run again: the file is made anew.
+# kickstart only as a SHA-512 hash and is never shown. Needs the recovery passphrase of
+# scripts/disk-password.sh to exist too: the disks are encrypted, and the passphrase that
+# opens them without the TPM must be stored before they are. The kickstart itself carries
+# only a throwaway install passphrase, made here (kickstart/disk-install.pw), which
+# `run.sh disk-encryption` removes on the machine after the first boot. The kickstart
+# file is written to $S2_SECRETS_DIR/<host name>/kickstart/ks.cfg. Safe to run again:
+# the file is made anew, the install passphrase is kept.
 set -euo pipefail
 umask 077
 
@@ -60,6 +65,7 @@ for f in "$TEMPLATE" "$STORAGE"; do [ -r "$f" ] || { echo "STOP: $f is missing: 
 DIR=${S2_SECRETS_DIR:-$HOME/.local/state/s2-bringup}/$NAME
 PWFILE=$DIR/os-ops.pw
 [ -s "$PWFILE" ] || { echo "STOP: $PWFILE is missing: run ops-password.sh $NAME first."; exit 1; }
+[ -s "$DIR/os-disk.pw" ] || { echo "STOP: $DIR/os-disk.pw is missing: run disk-password.sh $NAME first (the disks are encrypted; their recovery passphrase is stored before the install)."; exit 1; }
 if [ -n "$KEYFILE" ]; then
   [ -r "$KEYFILE" ] || { echo "STOP: cannot read the public key file $KEYFILE."; exit 1; }
   grep -qE '^(ssh-(ed25519|rsa)|ecdsa-sha2-[a-z0-9-]+|sk-[a-z0-9@.-]+) [A-Za-z0-9+/=]+( .*)?$' "$KEYFILE" ||
@@ -102,9 +108,24 @@ fi
 
 VERSION=$(git -C "$HERE" describe --always --dirty 2>/dev/null || echo unknown)
 OUT=$DIR/kickstart; mkdir -p "$OUT"; chmod 700 "$OUT"
-python3 - "$TEMPLATE" "$STORAGE" "$WORK/hash" "$OUT/ks.cfg" "$NAME" "$RELEASE" "$LAYOUT" "$ZONE" "$BASE" "$VERSION" "$KEYFILE" <<'PY'
+
+# The install passphrase of the encrypted disks: random, used by the installer and by the
+# TPM binding in the kickstart, removed from the disks after the first boot. Kept across
+# runs, so the file always matches a machine installed from an earlier run. Same
+# alphabet as the other passwords (credentials.md): it may have to be typed at the
+# console once, if the first boot does not unlock by itself.
+INSTALLPW=$OUT/disk-install.pw
+if [ ! -s "$INSTALLPW" ]; then
+  while :; do
+    p=$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'abcdefghijkmnpqrstuvwxABCDEFGHJKLMNPQRSTUVWX23456789' | cut -c1-24)
+    [ ${#p} -eq 24 ] || continue
+    printf %s "$p" > "$INSTALLPW"; p=''; break
+  done
+fi
+chmod 600 "$INSTALLPW"
+python3 - "$TEMPLATE" "$STORAGE" "$WORK/hash" "$OUT/ks.cfg" "$NAME" "$RELEASE" "$LAYOUT" "$ZONE" "$BASE" "$VERSION" "$KEYFILE" "$INSTALLPW" <<'PY'
 import sys
-template, storage, hashfile, out, name, release, layout, zone, base, version, keyfile = sys.argv[1:12]
+template, storage, hashfile, out, name, release, layout, zone, base, version, keyfile, installpw = sys.argv[1:13]
 key = ''
 if keyfile:
     key = 'sshkey --username=ops "%s"' % open(keyfile).read().strip()
@@ -118,6 +139,8 @@ fields = {
     '@BASEOS_URL@': base + '/BaseOS/x86_64/os/', '@APPSTREAM_URL@': base + '/AppStream/x86_64/os/',
     '@REPO_VERSION@': version, '@OPS_HASH@': open(hashfile).read().strip(),
     '@SSHKEY_LINE@': key, '@STORAGE@': open(storage).read().rstrip('\n'), '@POST_EXTRA@': post,
+    # after @STORAGE@: the storage layout carries this field too
+    '@DISK_INSTALL_PASSPHRASE@': open(installpw).read().strip(),
 }
 text = open(template).read()
 for k, v in fields.items():
@@ -131,6 +154,7 @@ chmod 600 "$OUT/ks.cfg"
 
 echo "kickstart for $NAME: $OUT/ks.cfg"
 echo "  layout:   $LAYOUT$([ $LAYOUT = raid0 ] && echo '  (compute-only: one failed disk loses the machine)')"
+echo "  disks:    encrypted (LUKS2), unlocked by the TPM; install passphrase in $INSTALLPW (not shown)"
 echo "  packages: $BASE"
 echo "  ssh key:  $([ -n "$KEYFILE" ] && echo "$KEYFILE" || echo 'none (add one after the first boot)')"
 echo "  made from s2-server $VERSION"
@@ -146,8 +170,8 @@ fi
 
 RDIR=''
 if [ -n "$SERVE_ON" ]; then
-  # The file holds the password hash: a directory only that user can read, removed when
-  # the serving ends, however it ends.
+  # The file holds the password hash and the install passphrase: a directory only that
+  # user can read, removed when the serving ends, however it ends.
   command -v ssh >/dev/null && command -v scp >/dev/null || { echo "STOP: --serve-on needs ssh and scp on this computer."; exit 1; }
   ssh -o BatchMode=yes "$SERVE_ON" 'command -v python3 >/dev/null' ||
     { echo "STOP: cannot log in to '$SERVE_ON' over SSH without a password prompt, or it has no python3."; exit 1; }
@@ -155,7 +179,7 @@ if [ -n "$SERVE_ON" ]; then
   [[ $RDIR =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "STOP: '$SERVE_ON' did not give a temporary directory."; exit 1; }
   remote_cleanup() {
     ssh -o BatchMode=yes "$SERVE_ON" "rm -rf '$RDIR'" 2>/dev/null && echo "Copy on $SERVE_ON deleted." ||
-      echo "The copy on $SERVE_ON could NOT be deleted (it holds the password hash). Delete it by hand: ssh $SERVE_ON rm -rf '$RDIR'"
+      echo "The copy on $SERVE_ON could NOT be deleted (it holds the password hash and the disks' install passphrase). Delete it by hand: ssh $SERVE_ON rm -rf '$RDIR'"
   }
   trap 'rm -rf "$WORK"; remote_cleanup' EXIT
   scp -q -o BatchMode=yes "$OUT/ks.cfg" "$SERVE_ON:$RDIR/ks.cfg" || { echo "STOP: could not copy the kickstart to '$SERVE_ON'."; exit 1; }
@@ -170,7 +194,8 @@ end of the line that starts with "linuxefi" (Down, Down, End) and add, after a s
 Then Ctrl+X. The install runs by itself and the machine restarts into Rocky Linux.
 THE TWO NVMe DISKS OF THAT MACHINE ARE ERASED. Boot only the machine you mean.
 Serving now$([ -n "$SERVE_ON" ] && echo " from $SERVE_ON"); a line appears below when the installer fetches the file. Stop with Ctrl+C
-when the machine has restarted, then delete the file: rm -r "$OUT"
+when the machine has restarted. Keep the folder until "run.sh disk-encryption" has run on
+the machine (04 Provisioning, Phase 1, step 6), then delete it: rm -r "$OUT"
 
 X
 if [ -n "$SERVE_ON" ]; then

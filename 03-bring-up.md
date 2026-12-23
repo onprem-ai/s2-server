@@ -160,6 +160,7 @@ a person at the console.
 | PCIe bifurcation of PCIEX16(G5)_1 | Auto (x8/x8 with both GPUs) |
 | Memory | **EXPO Disabled** (JEDEC default), set at the first power-on ([02](02-assembly.md#first-power-on)); EXPO only after a memory test (MemTest86 or Memtest86+ v7 or newer) passes |
 | Wi-Fi, Bluetooth | Disabled |
+| Firmware TPM (AMD fTPM) | Enabled (the default). The encrypted disks are opened from it at every boot ([04](04-provisioning.md) Phase 1, "Disk encryption"); the installer stops without it. From Linux: `cat /sys/class/tpm/tpm0/tpm_version_major` gives `2` |
 | Fan headers of the GPU fans | Any mode; fan2go takes them over |
 | Restore AC power loss | Power on |
 | Server Mgmt / IPMI menu | Not in the public BIOS: the card's in-band access from the host needs a special BIOS from ASUS support ([`hardware/ipmi-card/`](hardware/ipmi-card/README.md#access-from-the-host-in-band-needs-the-special-ipmi-bios)) |
@@ -272,6 +273,13 @@ press the button.
 - The update resets the BIOS settings: set every setting of section 5 again, EXPO to
   Disabled first, and section 2 (firmware display on the IPMI card) if the board's HDMI
   is used again.
+- Encrypted disks: the TPM opens them only with the Secure Boot state they were bound
+  under. Set section 5 again **before** the operating system starts. If the firmware
+  asks whether to reset the firmware TPM, answer no: a reset deletes the binding. When
+  the machine then still waits with `Please enter passphrase for disk ...`, the
+  recovery passphrase opens it and `run.sh disk-encryption` binds the TPM anew
+  ([06](06-operations.md), "When the machine asks for the disk passphrase"). Have the
+  password manager entry at hand before any BIOS update.
 
 ### BMC (card) firmware
 
@@ -311,6 +319,9 @@ without the key and the driver does not load (`mokutil --import` again for anoth
 1. `sudo mokutil --import /var/lib/dkms/mok.pub` (set a one-time password), keep `--timeout 10`.
 2. Reboot; on the blue screen press a key within 10 s → **Enroll MOK → Continue → Yes →** password → **Reboot**.
 3. Verify: `mokutil --test-key /var/lib/dkms/mok.pub` → "is already enrolled".
+4. Switching Secure Boot on or off changes PCR 7: the TPM no longer opens the encrypted
+   disks. Bind them anew ([06](06-operations.md), "When the machine asks for the disk
+   passphrase").
 ## Other things to know
 
 - The host has no IP address after the IPMI card goes in: adding a PCIe card shifts the

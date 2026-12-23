@@ -28,7 +28,7 @@
 | Board | ASUS ProArt X870E-CREATOR WIFI (AM5, X870E) |
 | CPU | AMD Ryzen 9 9900X, 12 cores, PCIe 5.0 |
 | RAM | 64 GB DDR5 (2x 32 GB, one module per channel), non-ECC |
-| Storage | 2x 2 TB NVMe (PCIe 4.0 x4), Linux software RAID 1 (`mdadm`) |
+| Storage | 2x 2 TB NVMe (PCIe 4.0 x4), Linux software RAID 1 (`mdadm`), encrypted at rest (LUKS2, opened from the board's TPM 2.0 at boot) |
 | Network | 10GBASE-T (Marvell AQC113) and 2.5GBASE-T (Intel I226-V), RJ45 on board, active-backup bond |
 | Out-of-band | Sipeed NanoKVM-PCIe (KVM over IP, virtual media, power control); ASUS IPMI Expansion Card-SI as option |
 | Power supply | One Seasonic PRIME PX-2200, 2200 W, 200 to 240 V AC, C20 inlet (C19 cord) |
@@ -111,7 +111,7 @@ manager before they are used and never shown to anyone: [credentials.md](credent
 
 - [`scripts/`](scripts/README.md): the Rocky Linux 10 steps of
   [04](04-provisioning.md) and [05](05-acceptance.md) as root scripts, in order, and
-  the two credential scripts that run on the operator's computer.
+  the credential scripts that run on the operator's computer.
 - [`credentials.md`](credentials.md): how each machine's passwords are generated,
   stored and used without anyone seeing them.
 - [`hardware/`](hardware/): vendor manuals and datasheets, one folder per component.

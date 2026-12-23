@@ -4,14 +4,15 @@
 # It asks for the sudo password once, keeps sudo alive for all steps (no 5-minute timeout
 # between them), runs each step as root with the right paths, logs each step to
 # ~/s2-logs/<step>-<time>.log, keeps going after a failed step, and prints one summary.
-# Steps: os-install-check ssh-no-root bmc-usb bond bond-undo phases-2-4 phase-5 fan2go-build fan2go-config host-checks gpu-thermal accept-short accept-long mark-raid0-compute-only aide debug-tools platform
+# Steps: os-install-check disk-encryption ssh-no-root bmc-usb bond bond-undo phases-2-4 phase-5 fan2go-build fan2go-config host-checks gpu-thermal accept-short accept-long mark-raid0-compute-only aide debug-tools platform
 # Variables whose names start with S2_ are handed to the steps (the bond step reads its address from them):
 #   S2_ADDRESS=<host address>/<prefix length> S2_GATEWAY=<gateway> bash ~/s2-scripts/run.sh bond
 set -uo pipefail
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LOGS="$HOME/s2-logs"; mkdir -p "$LOGS"
 declare -A SCRIPT=(
-  [os-install-check]=os-install-check.sh [ssh-no-root]=provision-ssh-no-root.sh [bmc-usb]=provision-bmc-usb.sh
+  [os-install-check]=os-install-check.sh [disk-encryption]=provision-disk-encryption.sh
+  [ssh-no-root]=provision-ssh-no-root.sh [bmc-usb]=provision-bmc-usb.sh
   [bond]=provision-phase-7-bond.sh [bond-undo]=provision-phase-7-bond-undo.sh
   [phases-2-4]=provision-phases-2-4.sh [phase-5]=provision-phase-5.sh
   [fan2go-build]=provision-phase-6-fan2go-build.sh [fan2go-config]=provision-phase-6-fan2go-config.sh

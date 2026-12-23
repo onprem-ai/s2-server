@@ -36,6 +36,7 @@ Any password manager works: the scripts then stop and tell you which file to sto
 | IPMI card, user `admin` | Web console, remote console, Redfish | 16 (the card stores no more) | `<host name> - IPMI` | [`scripts/bmc-set-passwords.sh`](scripts/bmc-set-passwords.sh) | By the same script, [02](02-assembly.md) IPMI and power test |
 | IPMI card, user `Administrator` | The card's second administrator, IPMI over LAN | 16 | `<host name> - IPMI`, section "Second account" | Same script | Same script |
 | OS administrator `ops` | Console login and `sudo`; SSH until every administrator has a key | 24 | `<host name> - ops sudo` | [`scripts/ops-password.sh`](scripts/ops-password.sh) | In the OS installer, [04](04-provisioning.md) Phase 1 |
+| Disk recovery passphrase | Opens the encrypted disks when the TPM does not; binds the TPM again | 24 | `<host name> - disk recovery` | [`scripts/disk-password.sh`](scripts/disk-password.sh) | By [`scripts/provision-disk-encryption.sh`](scripts/provision-disk-encryption.sh) after the first boot, [04](04-provisioning.md) Phase 1 |
 | Platform administrator `admin` | The onprem.ai control plane (port 3443), our account | 28 | `<host name> - platform admin` | [`scripts/platform-admin.sh`](scripts/platform-admin.sh) | By the same script, right after the platform install, [05](05-acceptance.md) section 4 |
 
 `root` has no password and never logs in ([04](04-provisioning.md) Phase 1, "SSH
@@ -56,8 +57,9 @@ and choose the vault the team uses for infrastructure.
 # 1. IPMI card: generate, store, set on the card, check. The card must be reachable.
 bash scripts/bmc-set-passwords.sh <bmc address> <host name> --op-vault <vault>
 
-# 2. OS administrator: generate and store. Touches no machine.
+# 2. OS administrator and disk recovery passphrase: generate and store. Touches no machine.
 bash scripts/ops-password.sh <host name> --op-vault <vault>
+bash scripts/disk-password.sh <host name> --op-vault <vault>
 
 # 3. Later, right after the platform install: generate, store, create the administrator.
 bash scripts/platform-admin.sh <host name> <ssh target> --op-vault <vault>
@@ -86,7 +88,14 @@ stored (`--op-vault` or `--stored`).
   reads the file and hands the installer only a salted SHA-512 hash of the password
   ([04](04-provisioning.md) Phase 1). The filled kickstart file holds that hash: it is
   kept next to the password file, readable by the current user only, served on the
-  local network just while the install runs, and deleted after it. Installing by hand
+  local network just while the install runs, and deleted after it. It also holds the
+  disks' install passphrase in clear text: a random throwaway that exists only so the
+  recovery passphrase never crosses the network unencrypted, and that is removed from
+  the disks right after the first boot.
+- The disk recovery passphrase: copied to the machine as a file over SSH (`scp`), read
+  there by `run.sh disk-encryption`, which deletes the copy. Nobody types it. The one
+  time a person reads it is the emergency it exists for: the TPM refuses and the
+  machine waits at the console ([06](06-operations.md)). Installing by hand
   through a remote console that has no clipboard is the one place where a person may
   have to read the password: type it from the password manager's display once, with
   nobody else watching the screen.

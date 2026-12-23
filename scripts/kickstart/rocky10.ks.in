@@ -39,6 +39,13 @@ fi
 a=$(lsblk -bdno SIZE /dev/nvme0n1); b=$(lsblk -bdno SIZE /dev/nvme1n1)
 [ "$a" = "$b" ] || { echo "STOP: the two NVMe disks differ in size ($a and $b bytes)."; exit 1; }
 
+# The disks are encrypted and unlocked at every boot by the board's TPM 2.0. Without
+# one the machine would wait for a passphrase at the console after every restart.
+if [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" != 2 ]; then
+  echo "STOP: no TPM 2.0 found. Switch the firmware TPM on in the BIOS (03 Bring-up, section 5)."
+  exit 1
+fi
+
 # The network port: the one the kickstart file came through, named by its MAC address.
 # "The first port with a link" is not safe: the IPMI card's USB network link (and any
 # USB console adapter) also reports a link, and has no way to the package server.
@@ -58,11 +65,14 @@ fi
 
 @STORAGE@
 
-# No desktop, no Cockpit, no Podman: "Minimal Install".
+# No desktop, no Cockpit, no Podman: "Minimal Install". Clevis unlocks the encrypted
+# disks from the TPM at boot.
 %packages
 @^minimal-environment
 # The shared session of the first check (AGENTS.md) needs it before any later step runs.
 tmux
+clevis-luks
+clevis-dracut
 %end
 
 # What installed this machine, for the machine record and for scripts/os-install-check.sh.
@@ -73,6 +83,7 @@ method=kickstart
 template=scripts/kickstart/rocky10.ks.in
 s2_server=@REPO_VERSION@
 layout=@LAYOUT@
+encryption=luks2-tpm2
 release=@RELEASE@
 installed=$(date +%F)
 X
@@ -80,6 +91,20 @@ X
 echo 'PermitRootLogin no' > /etc/ssh/sshd_config.d/10-no-root.conf
 chmod 600 /etc/ssh/sshd_config.d/10-no-root.conf
 @POST_EXTRA@
+%end
+
+# Bind the encrypted array to the TPM 2.0 (PCR 7), so the machine starts without anybody
+# typing a passphrase. When this fails the install stops here with the error on the
+# screen, instead of restarting into a passphrase prompt. The install passphrase is a
+# throwaway: `run.sh disk-encryption` replaces it with the recovery passphrase from the
+# password manager (04 Provisioning, Phase 1).
+%post --erroronfail --log=/root/s2-kickstart-disk-encryption.log
+set -eu
+dev=$(blkid -t TYPE=crypto_LUKS -o device)
+[ "$(printf '%s\n' "$dev" | grep -c .)" = 1 ] || { echo "STOP: expected one encrypted device, found: $dev"; exit 1; }
+clevis luks bind -y -k - -d "$dev" tpm2 '{"pcr_bank":"sha256","pcr_ids":"7"}' <<< '@DISK_INSTALL_PASSPHRASE@'
+clevis luks list -d "$dev"
+dracut -f --regenerate-all
 %end
 
 reboot

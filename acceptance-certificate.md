@@ -21,7 +21,7 @@ internal notes or problems found and fixed on the way. Those stay in the fleet r
 |---|---|
 | Host name | `ain-_____` |
 | Serial numbers | Board ___ ; GPU 0 ___ ; GPU 1 ___ ; NVMe ___ / ___ |
-| Configuration | 2x RTX PRO 6000 Blackwell Server Edition, AMD Ryzen 9 9900X, ___ GB RAM, ___ TB NVMe (RAID 1) |
+| Configuration | 2x RTX PRO 6000 Blackwell Server Edition, AMD Ryzen 9 9900X, ___ GB RAM, ___ TB NVMe (RAID 1, encrypted at rest) |
 | Software at handoff | Rocky Linux / Ubuntu ___ , kernel ___ , NVIDIA driver ___ , BIOS ___ , BMC firmware ___ |
 | Built and tested to | onprem.ai S2 technical specification, revision ___ |
 
@@ -30,7 +30,7 @@ internal notes or problems found and fixed on the way. Those stay in the fleet r
 | Memory | One full `memtester` / MemTest86 pass, no errors | | | Passed |
 | GPU thermal | Both GPUs at full load (500 W each) for 10 minutes: below 80 C, no thermal slowdown, fans ramp up and down | | | Passed, max ___ C |
 | GPU stability | Both GPUs at full load for 1 hour: no GPU errors, both GPUs present after | | | Passed |
-| Disks | Health of both NVMe disks, mirror fully synced, write and read test | | | Passed |
+| Disks | Health of both NVMe disks, mirror fully synced, encrypted at rest and opened from the TPM at boot, write and read test | | | Passed |
 | Power loss | Power restored after a cut: the machine starts by itself with both GPUs | | | Passed |
 | Remote management | Power cycle and console through the BMC | | | Passed |
 | Network failover | Each network cable pulled in turn: connection kept | | | Passed |

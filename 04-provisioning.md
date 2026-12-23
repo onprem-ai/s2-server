@@ -153,7 +153,7 @@ and GPU failures are in [06 Operations](06-operations.md).
   |---|---|---|---|
   | EFI system partition | 1 GB | Rocky Linux 10: one RAID 1 (`mdadm` metadata 1.0, which the installer picks for `/boot/efi`). Ubuntu 24.04: one ESP per disk, the second added as "another boot device" | `/boot/efi` |
   | `/boot` | 2 GB | RAID 1 | Kernels, initramfs |
-  | Rest | All the rest | RAID 1 | `/` (ext4 or XFS), on LVM if wanted |
+  | Rest | All the rest | RAID 1, encrypted (LUKS2, see "Disk encryption" below) | LVM on the encrypted device: `/` (ext4 or XFS), swap |
 
   A boot loader on both disks is the point: with the ESP on one disk only, the machine
   runs on after that disk fails but does not boot again. The kickstart uses the two
@@ -194,15 +194,71 @@ and GPU failures are in [06 Operations](06-operations.md).
   the two NVMe disks; in an installer, pick the two NVMe disks by model and size, never
   `sda`; in scripts and `/etc/fstab`, name disks by
   `/dev/disk/by-id/` or UUID, not `sda`/`nvme0n1`.
+- Disk encryption: everything on the large array is encrypted at rest (LUKS2, between
+  the mirror and LVM): the system, swap, the model weights, the model images, the
+  platform's data. A disk that leaves the machine (replaced after a failure, returned
+  to the supplier, taken out of a retired machine, stolen) holds nothing readable.
+  `/boot` and the EFI system partition are not encrypted: the firmware and the boot
+  loader read them, and they hold only kernels and the initramfs.
+
+  The machine opens its disks by itself at every boot, from the board's TPM 2.0
+  ([Clevis](https://github.com/latchset/clevis), bound to PCR 7), so a restart after a
+  power cut or an update needs nobody at the console. Two things open the disks, and
+  nothing else:
+
+  | Way in | Used | Where it lives |
+  |---|---|---|
+  | TPM 2.0 binding (PCR 7) | At every boot, by itself | In the board's firmware TPM. It works on this board with this CPU, and as long as the Secure Boot state is unchanged ([03](03-bring-up.md) section 5) |
+  | Recovery passphrase | Typed at the remote console when the TPM refuses (after a BIOS update, a board or CPU change), and to bind the TPM again | Password manager entry `<host name> - disk recovery` ([credentials.md](credentials.md)); generated and stored before the install |
+
+  Without the recovery passphrase a machine whose TPM refuses cannot be opened again:
+  the data on its disks is lost. That is why the install does not start before the
+  passphrase is stored.
+
+  What this does not protect: a running machine (its disks are open), and a machine
+  stolen whole, which opens its disks at power-on like on any other day; only the
+  login protects the data then. With Secure Boot off ([03](03-bring-up.md)), PCR 7
+  does not vouch for the kernel that is started. Encryption at rest is about disks
+  leaving the machine, not about the room the machine stands in.
+
+  Rocky Linux 10: the kickstart encrypts the array and binds it to the TPM during the
+  install, and `run.sh disk-encryption` sets the recovery passphrase after the first
+  boot ("The unattended install" below, steps 1 and 6). Ubuntu 24.04, by hand: in the
+  installer's custom storage, create the RAID 1 over the two large partitions, then
+  "Create volume group (LVM)" on that array with **Create encrypted volume** ticked and
+  the recovery passphrase as its passphrase; `/` goes on a logical volume of that
+  group. The first boot asks for the passphrase at the console. Then bind the TPM:
+
+  ```sh
+  apt-get install -y clevis clevis-luks clevis-tpm2 clevis-initramfs
+  lsblk -o NAME,TYPE,FSTYPE | grep crypto_LUKS          # the encrypted device: an md array
+  clevis luks bind -d /dev/<md array> tpm2 '{"pcr_bank":"sha256","pcr_ids":"7"}'   # asks for the passphrase
+  update-initramfs -u -k all
+  ```
+
+  Check, on both systems, then restart once with the remote console open: the machine
+  must reach the login prompt with nobody typing (Ubuntu shows the passphrase prompt
+  for a moment, then goes on by itself).
+
+  ```sh
+  lsblk -o NAME,TYPE,FSTYPE,MOUNTPOINTS                  # nvme, raid1, crypt, lvm, in this order under /
+  clevis luks list -d /dev/<md array>                    # one line: tpm2, "pcr_ids":"7"
+  cryptsetup luksDump /dev/<md array> | grep -c ': luks2'   # 2 key slots: recovery passphrase, TPM
+  ```
+
+  The mirror sits below the encryption: a failed disk is replaced exactly as without
+  it ([06](06-operations.md)), and the new disk receives encrypted data in the resync.
 - Swap: keep what the installer creates (Rocky Linux 10: a swap volume sized from the
-  RAM; Ubuntu 24.04: a swap file). Check after the first boot with `swapon --show`.
+  RAM; Ubuntu 24.04: a swap file). Both are on the encrypted device. Check after the
+  first boot with `swapon --show`.
 
 ### Rocky Linux 10: the unattended install
 
 Every S2 gets the same installation: one kickstart template in this repository,
 [scripts/kickstart/rocky10.ks.in](scripts/kickstart/rocky10.ks.in), decides the disks,
-the layout, the accounts and the packages. A script fills in what differs per machine
-(host name, password hash, SSH key) and nothing else. Nobody chooses anything in the
+the layout, the encryption, the accounts and the packages. A script fills in what
+differs per machine (host name, password hash, SSH key, install passphrase) and nothing
+else. Nobody chooses anything in the
 installer's screens, so two machines cannot end up installed in two ways. To change the
 install, change the template (pull request, then a test install), never a filled file
 and never one machine.
@@ -213,10 +269,13 @@ the internet (the packages are downloaded during the install), a USB stick with 
 Rocky Linux 10 "Boot" image (about 1 GB) or the "DVD" image, and the operator's
 computer in the same network.
 
-1. **Password**, on the operator's computer, if not made yet:
+1. **Password and disk recovery passphrase**, on the operator's computer, if not made
+   yet. Both are stored in the password manager before the install; the kickstart
+   script stops when either file is missing:
 
    ```sh
    bash scripts/ops-password.sh <host name> --op-vault <vault>
+   bash scripts/disk-password.sh <host name> --op-vault <vault>
    ```
 
 2. **Kickstart**, on the operator's computer. `--release` is the release the stick
@@ -255,20 +314,31 @@ computer in the same network.
 
    | It shows | Cause | Do |
    |---|---|---|
-   | A `%pre` script error | Not exactly two NVMe disks of equal size | Check the disks ([02](02-assembly.md)); the message is in `/tmp/s2-kickstart-pre.log` (Alt+Tab to the shell) |
+   | A `%pre` script error | Not exactly two NVMe disks of equal size, or no TPM 2.0 | Check the disks ([02](02-assembly.md)), or switch the firmware TPM on ([03](03-bring-up.md) section 5); the message is in `/tmp/s2-kickstart-pre.log` (Alt+Tab to the shell) |
+   | A `%post` script error at the very end | The encrypted array could not be bound to the TPM | Nothing restarts into a passphrase prompt: read `/mnt/sysroot/root/s2-kickstart-disk-encryption.log` in the shell, fix the cause (most often the firmware TPM), start again from step 3 |
+   | After the restart: `Please enter passphrase for disk ...` instead of the login prompt | The binding made during the install does not open the disks on a normal boot | Type the install passphrase once (operator's computer, `kickstart/disk-install.pw` next to the kickstart file: a throwaway that step 6 removes). Step 6 then binds the TPM anew |
    | A question or a menu ("Installation source", "Software selection") | The installer could not use the kickstart's answer for it, most often the package source: no internet, or a wrong `--release` | Fix the cause and start again from step 3; do not answer by hand |
    | "Checking storage configuration..." for minutes | As above: no package source | As above |
    | Nothing fetched in the script's window | Typing mistake in the `inst.ks=` line, or the operator's computer blocks the port | Start again from step 3 |
 
-6. **Check the result**, before Phase 2. Stop the script (Ctrl+C), delete the filled
-   file (it holds the password hash), copy the scripts to the machine and run the
-   install check in the shared session ([AGENTS.md](AGENTS.md)):
+6. **Check the result and set the recovery passphrase**, before Phase 2. Stop the
+   script (Ctrl+C), copy the scripts and the recovery passphrase file to the machine,
+   and run the install check and the encryption step in the shared session
+   ([AGENTS.md](AGENTS.md)). Then delete the filled kickstart folder (it holds the
+   password hash and the install passphrase):
 
    ```sh
-   rm -r ~/.local/state/s2-bringup/<host name>/kickstart                 # operator's computer
    scp -r scripts ops@<host address>:s2-scripts                          # operator's computer
-   bash ~/s2-scripts/run.sh os-install-check                             # on the machine
+   scp ~/.local/state/s2-bringup/<host name>/os-disk.pw ops@<host address>:   # operator's computer
+   bash ~/s2-scripts/run.sh os-install-check disk-encryption             # on the machine
+   rm -r ~/.local/state/s2-bringup/<host name>/kickstart                 # operator's computer
    ```
+
+   `disk-encryption` ([scripts/provision-disk-encryption.sh](scripts/provision-disk-encryption.sh))
+   adds the recovery passphrase to the encrypted device, removes the install passphrase,
+   checks that the TPM opens the disks and deletes the copied file. Afterwards exactly
+   two things open the disks ("Disk encryption" above). Restart once with the remote
+   console open: the machine must reach the login prompt with nobody typing.
 
    Every line must say `PASS`; a `FAIL` names what differs. `INFO
    NetworkManager-wait-online  failed` is expected until Phase 7: the installer's
@@ -284,9 +354,10 @@ What the kickstart sets, for reference:
 
 | Item | Value |
 |---|---|
-| Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest) |
+| Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest), plus `clevis-luks` and `clevis-dracut` |
 | Disks | The two NVMe disks only; RAID 1 as in the table above, or RAID 0 with `--raid0` |
-| Volumes | LVM group `rl`: `/` (XFS, all the space) and swap (sized from the RAM) |
+| Encryption | The large array as one LUKS2 device, bound to the TPM 2.0 (PCR 7) during the install; a random install passphrase, removed in step 6 |
+| Volumes | LVM group `rl` on the encrypted device: `/` (XFS, all the space) and swap (sized from the RAM) |
 | Accounts | root locked and refused over SSH (`PermitRootLogin no`); `ops` in `wheel` with the password from the password manager and the given SSH key |
 | Network | DHCP on the port that reached the operator's computer; host name set |
 | Other | SELinux enforcing, firewall on with only SSH open (the Cockpit entry removed), time zone as given (default UTC), hardware clock in UTC, US keyboard |
@@ -317,7 +388,10 @@ By hand, only where the unattended install cannot be used (no DHCP, no operator'
 computer in the network): the same choices in the installer's screens ("Minimal
 Install"; root account disabled; user `ops` as administrator; host name; custom
 partitioning with the layout above, picking for each mount point the device type and
-"RAID Level"). Then run the same `os-install-check`: it reports the missing install
+"RAID Level", and for the volume group of `/` "Encrypt" with the recovery passphrase,
+read from the password manager). The first boot asks for that passphrase at the
+console; `run.sh disk-encryption` then binds the TPM. Then run the same
+`os-install-check`: it reports the missing install
 record as a `FAIL` on purpose, to be noted in the machine record as "installed by
 hand".
 

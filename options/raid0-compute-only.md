@@ -27,7 +27,7 @@ the choice on the machine. By hand, in an installer's custom partitioning:
 |---|---|---|---|
 | EFI system partition | 1 GB | First NVMe disk only | `/boot/efi` |
 | `/boot` | 2 GB | First NVMe disk only | Kernels, initramfs |
-| Rest | All the rest | RAID 0 over both disks | LVM, `/` (XFS or ext4) |
+| Rest | All the rest | RAID 0 over both disks, encrypted (LUKS2) as in the default layout | LVM, `/` (XFS or ext4) |
 
 - `/boot/efi` and `/boot` sit on the first disk only. Mirroring them would not help:
   with RAID 0 the system needs both disks anyway. The firmware cannot read a RAID 0
@@ -35,6 +35,8 @@ the choice on the machine. By hand, in an installer's custom partitioning:
 - Rocky Linux 10 by hand: on each of the three mount points, choose the device type and
   "RAID Level"; only the large one gets "RAID0" over both disks.
 - Swap as in Phase 1: keep the installer's swap volume, on the RAID 0.
+- Disk encryption as in Phase 1 ("Disk encryption"): the same recovery passphrase, TPM
+  binding and `run.sh disk-encryption` step.
 - The second disk keeps a few GB unused at its end: RAID 0 uses equal-sized members,
   and the first disk also holds `/boot` and `/boot/efi`. Normal.
 

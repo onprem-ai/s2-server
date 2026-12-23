@@ -62,6 +62,7 @@ placeholders); take it from the box.
 | BMC URL | |
 | BMC accounts | `Administrator`: password entry ___; `admin`: password entry ___ / disabled ([credentials.md](credentials.md): `<host name> - IPMI`) |
 | OS admin user | , password / SSH key entry ___ ([credentials.md](credentials.md): `<host name> - ops sudo`) |
+| Disk recovery passphrase | password entry ___ ([credentials.md](credentials.md): `<host name> - disk recovery`); `run.sh disk-encryption` done on ___ |
 
 ## Versions
 
@@ -70,7 +71,7 @@ placeholders); take it from the box.
 | BIOS | |
 | BMC firmware | |
 | OS, kernel | |
-| OS install (`cat /etc/onprem-ai/os-install`: method, repository version, layout, release, date; "by hand" if the file is missing) | |
+| OS install (`cat /etc/onprem-ai/os-install`: method, repository version, layout, encryption, release, date; "by hand" if the file is missing) | |
 | NVIDIA driver | |
 | Docker, NVIDIA Container Toolkit | |
 | fan2go | |

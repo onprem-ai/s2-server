@@ -267,7 +267,9 @@ and never one machine.
 through the IPMI card), a network cable in one of its two ports with DHCP and a way to
 the internet (the packages are downloaded during the install), a USB stick with the
 Rocky Linux 10 "Boot" image (about 1 GB) or the "DVD" image, and the operator's
-computer in the same network.
+computer in the same network. Without a stick, or with nobody at the machine: the same
+install with the image attached through the IPMI card, see "Over the network, without a
+stick" below.
 
 1. **Password and disk recovery passphrase**, on the operator's computer, if not made
    yet. Both are stored in the password manager before the install; the kickstart
@@ -350,11 +352,68 @@ computer in the same network.
 The installer puts the new system first in the boot order by itself; the stick can stay
 plugged in or go to the next machine.
 
+#### Over the network, without a stick
+
+The same install with nobody at the machine: the IPMI card attaches the Rocky Linux
+image from a file share as a virtual CD drive, and the kickstart is served from a
+machine in the S2's network. Steps 1 and 4 to 6 above stay as they are; steps 2 and 3
+change.
+
+**Needed in addition:** the machine's display and boot settings done
+([03](03-bring-up.md) sections 2 and 5: with "Boot from Storage Devices" still on
+"Legacy only" the boot menu offers no UEFI entry for the virtual drive), and a machine
+in the same network as the IPMI card and the S2 that can export a folder over NFS or
+SMB and that the operator reaches over SSH (called the share host below).
+
+1. **Image on the share host.** Download the "Boot" image into the exported folder and
+   compare it with Rocky Linux's published checksum. Export the folder read-only, to the
+   card's network only.
+
+   ```sh
+   curl -fLO https://download.rockylinux.org/pub/rocky/10/isos/x86_64/Rocky-10.x-x86_64-boot.iso
+   curl -fs https://download.rockylinux.org/pub/rocky/10/isos/x86_64/CHECKSUM | grep 'boot.iso)' # compare
+   sha256sum Rocky-10.x-x86_64-boot.iso
+   ```
+
+2. **Attach it through the card.** In the card's web console: Image Redirection, Remote
+   Media. With the card's MCP tools: `media_configure_share` (server, export path,
+   `nfs` or `cifs`), `media_list_images`, `media_mount` with the image's file name, then
+   `media_status`: its `active_redirections` must name the Rocky Linux image. With
+   several images in the folder, check that name before the machine starts.
+
+3. **Kickstart from the share host**, when the operator's computer is not in the S2's
+   network. `--serve` is then the share host's address in that network and `--serve-on`
+   its SSH name; the script copies the file there, serves it from there and deletes the
+   copy when it ends:
+
+   ```sh
+   bash scripts/os-kickstart.sh <host name> --release 10.x \
+     --ssh-key ~/.ssh/id_ed25519.pub --timezone <zone> \
+     --serve <share host address> --serve-on <share host>
+   ```
+
+4. **Boot the virtual drive.** Restart the machine through the card and press F8 during
+   the start screen. Choose **"UEFI: AMI Virtual CDROM0"**, not "AMI Virtual CDROM0"
+   without "UEFI": that one starts the same image in legacy mode, and the S2 is
+   installed and booted in UEFI mode. Then continue with
+   step 4 above; the line to type names the share host's address. In the remote console
+   Ctrl+X is one key combination, not two keys.
+
+5. **While it installs, leave the card alone.** A restart of the card ends its virtual
+   media, and the installer loses its drive. After the kernel has started, the installer
+   waits one to two minutes for the network before it fetches the kickstart; the
+   script's window shows the fetch.
+
+6. **Afterwards** detach the image (`media_unmount`, or "Stop" in the web console) and
+   stop the script; then step 6 above. From outside the S2's network, reach the new
+   machine through the share host or another machine in that network that allows SSH
+   jumps (`ssh -J`).
+
 What the kickstart sets, for reference:
 
 | Item | Value |
 |---|---|
-| Packages | "Minimal Install" of the release on the stick, from that release's own package tree (Phase 2 then updates to the newest), plus `clevis-luks` and `clevis-dracut` |
+| Packages | "Minimal Install" of the release on the stick plus `tmux` (the shared session of step 6 needs it), `clevis-luks` and `clevis-dracut`, from that release's own package tree (Phase 2 then updates to the newest) |
 | Disks | The two NVMe disks only; RAID 1 as in the table above, or RAID 0 with `--raid0` |
 | Encryption | The large array as one LUKS2 device, bound to the TPM 2.0 (PCR 7) during the install; a random install passphrase, removed in step 6 |
 | Volumes | LVM group `rl` on the encrypted device: `/` (XFS, all the space) and swap (sized from the RAM) |

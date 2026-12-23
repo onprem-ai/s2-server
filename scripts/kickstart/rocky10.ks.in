@@ -69,6 +69,8 @@ fi
 # disks from the TPM at boot.
 %packages
 @^minimal-environment
+# The shared session of the first check (AGENTS.md) needs it before any later step runs.
+tmux
 clevis-luks
 clevis-dracut
 %end

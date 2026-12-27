@@ -1119,6 +1119,32 @@ keys when they apply, and restart Docker after:
 | `"data-root": "/srv/docker"` | `/var/lib/docker` is not on the large NVMe file system |
 | `"log-driver": "local"` with `"log-opts": {"max-size": "50m", "max-file": "3"}` | Always useful for containers the platform does not start; the platform sets its own limits on its containers |
 
+### Docker's address pool
+
+Docker gives every network it makes the next free range of its default pools:
+172.17.0.0/16, 172.18.0.0/16, ... up to 172.31.0.0/16, then 192.168.x.0/20. Which one a
+network gets depends on what existed when it was made, and it keeps it. A site network in
+172.16.0.0/12 or 192.168.0.0/16 can then lie inside a container network: the host still
+reaches the site, but containers send their answers to clients there into the bridge, so
+the control plane and the models do not answer anybody on the local network while the
+machine looks healthy.
+
+Give Docker one fixed range that the site does not use, **before the platform install**:
+
+```sh
+bash ~/s2-scripts/run.sh docker-pool                                    # 10.248.0.0/16, in /24 networks
+S2_DOCKER_POOL=<network>/<prefix> bash ~/s2-scripts/run.sh docker-pool  # when the site uses 10.248.0.0/16
+```
+
+It stops when the range overlaps an address or route of the machine, sets
+`default-address-pools` and the default bridge (`bip`, the range's last /24) in
+`/etc/docker/daemon.json`, restarts Docker, and lists every network still outside the
+range. A network keeps its range until it is made again: on a machine with the platform
+installed, `sudo onprem-ai-ctl uninstall && sudo onprem-ai-ctl install` makes the control
+plane's network again (its data stays), and a model's network is made again when it is
+deployed again. Run the step until it ends without a network outside. The host checks
+fail while a Docker network overlaps a network of the machine.
+
 Do not add users to the `docker` group. The inference node never uses the Docker
 socket directly: it works through its own admission control, which only lets it
 create containers of the node's own shape (`docs/security-overview.md`). A person in
@@ -1670,7 +1696,9 @@ variables. On a machine that already has the bond it changes at once.
   usually means a damaged or four-wire cable, or an old switch port. Do not ship that
   cable.
 
-**4. Install the platform only now** ([05](05-acceptance.md) section 4). The control
+**4. Install the platform only now** ([05](05-acceptance.md) section 4), after Docker's
+address pool is outside the destination network (Phase 5, "Docker's address pool"; the
+host checks say so). The control
 plane's certificates name the machine's addresses. They follow a later change, but with
 the final address in place nothing has to change at the destination. Finish everything
 that downloads (release, images, model weights) while the internet is fast and certain.

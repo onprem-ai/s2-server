@@ -55,6 +55,32 @@ while IFS=', ' read -r i pm pl gen w; do
   info "GPU $i PCIe" "Gen$gen x$w"
 done
 fail=$((fail + $(nvidia-smi --query-gpu=persistence_mode,power.limit --format=csv,noheader,nounits | awk -F', ' '$1!="Enabled"||int($2)!=500{n++} END{print n+0}')))
+# PCIe link under load (05 section 2, "Does every GPU get its full PCIe bandwidth?"): an idle
+# link drops to Gen1 and comes back under load; one that stays below its maximum under load
+# is a fault. Only idle GPUs: the load would disturb a model that is serving.
+BUSY=$(nvidia-smi --query-compute-apps=gpu_uuid --format=csv,noheader | sort -u)
+IDLE=$(nvidia-smi --query-gpu=index,uuid --format=csv,noheader | while IFS=', ' read -r i u; do
+  if echo "$BUSY" | grep -qx "$u"; then info "GPU $i link under load" "not checked: in use" >&2; else printf '%s,' "$i"; fi; done)
+IDLE=${IDLE%,}
+if [ -z "$IDLE" ]; then :
+elif ! docker image inspect gpu-burn:local >/dev/null 2>&1; then
+  info "GPU link under load" "not checked: no gpu-burn:local image (run.sh gpu-thermal builds it)"
+else
+  docker run -d --rm --name host-checks-link --gpus "\"device=$IDLE\"" --entrypoint /app/gpu_burn gpu-burn:local -tc 20 >/dev/null 2>&1
+  sleep 12
+  LINK=$(nvidia-smi -i "$IDLE" --query-gpu=index,pcie.link.gen.current,pcie.link.gen.max --format=csv,noheader,nounits)
+  docker wait host-checks-link >/dev/null 2>&1
+  while IFS=', ' read -r i cur max; do
+    chk "GPU $i link under load" '[ "$cur" = "$max" ]' "Gen$cur of Gen$max"
+  done <<< "$LINK"
+fi
+for d in $(lspci -D -d 10de: | awk '/3D|VGA/{print $1}'); do
+  A=/sys/bus/pci/devices/$d
+  if [ -f $A/aer_dev_correctable ]; then
+    N=$(awk '/^TOTAL_ERR_(COR|FATAL|NONFATAL)/{n+=$2} END{print n+0}' $A/aer_dev_correctable $A/aer_dev_nonfatal $A/aer_dev_fatal)
+    chk "GPU $d AER error counters" '[ "$N" = 0 ]' "$N since boot"
+  else info "GPU $d AER error counters" "not available (AER off)"; fi
+done
 
 for s in nvidia-persistenced nvidia-power-limit docker; do chk "service $s" '[ "$(systemctl is-active $s)" = active ]' "$(systemctl is-active $s)"; done
 if [ -f /etc/fan2go/fan2go.yaml ]; then

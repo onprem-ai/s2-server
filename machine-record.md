@@ -21,8 +21,9 @@ holds it.
 
 ## Hardware
 
-Read the serial numbers and IDs on the machine where possible (commands below), the
-rest from the box or the part's label. Record the date each was read.
+Record only the serial numbers and IDs the operating system reads (commands below), with
+the date each was read. Parts the OS cannot read (board, CPU, PSU, IPMI card) get "not
+collected": nobody copies labels from boxes.
 
 | Part | Model | Serial number |
 |---|---|---|
@@ -44,7 +45,7 @@ dmidecode -t 17 | grep -E '^\s(Size|Locator|Part Number|Serial Number):'   # RAM
 ```
 
 The board's serial number is not readable on the S2 (its DMI tables carry
-placeholders); take it from the box.
+placeholders): not collected.
 
 ## Network
 

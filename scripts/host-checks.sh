@@ -139,6 +139,27 @@ chk "tuned throughput-performance" 'tuned-adm active | grep -q throughput-perfor
 DA=$(docker version --format '{{.Server.APIVersion}}' 2>/dev/null)
 chk "Docker API 1.44 or later" '[ -n "$DA" ] && [ "$(printf "%s\n1.44\n" "$DA" | sort -V | head -1)" = 1.44 ]' "$DA"
 chk "Docker nvidia runtime" 'docker info --format "{{json .Runtimes}}" | grep -q nvidia' ""
+DP=$(python3 -c 'import json; print(json.load(open("/etc/docker/daemon.json")).get("default-address-pools",[{}])[0].get("base",""))' 2>/dev/null)
+chk "Docker address pool set (04 Phase 5)" '[ -n "$DP" ]' "${DP:-none: run.sh docker-pool}"
+cat > /tmp/s2-docker-overlap.py <<'EOF'
+import ipaddress, json, subprocess, sys
+own = lambda d: d == "docker0" or d.startswith(("br-", "veth"))
+host = []
+for i in json.loads(subprocess.check_output(["ip", "-j", "addr"])):
+    if own(i["ifname"]): continue
+    for a in i.get("addr_info", []):
+        if a["family"] == "inet": host.append(ipaddress.ip_network(a["local"] + "/" + str(a["prefixlen"]), strict=False))
+for r in json.loads(subprocess.check_output(["ip", "-j", "route"])):
+    if r["dst"] != "default" and not own(r.get("dev", "")): host.append(ipaddress.ip_network(r["dst"], strict=False))
+for line in sys.stdin:
+    name, *subs = line.split()
+    for s in subs:
+        n = ipaddress.ip_network(s)
+        hit = [str(h) for h in host if h.version == n.version and h.overlaps(n)]
+        if hit: print(name, s, "overlaps", hit[0])
+EOF
+OV=$(for n in $(docker network ls -q --filter driver=bridge); do docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}' "$n"; done | python3 /tmp/s2-docker-overlap.py 2>&1); rm -f /tmp/s2-docker-overlap.py
+chk "no Docker network overlaps the machine's networks" '[ -z "$OV" ]' "${OV:-none}"
 chk "GPUs in a container (runtime)" '[ "$(docker run --rm --gpus all ubuntu:24.04 nvidia-smi -L 2>/dev/null | grep -c ^GPU)" = "$NS" ]' ""
 chk "GPUs in a container (CDI)" '[ "$(docker run --rm --device nvidia.com/gpu=all ubuntu:24.04 nvidia-smi -L 2>/dev/null | grep -c ^GPU)" = "$NS" ]' ""
 

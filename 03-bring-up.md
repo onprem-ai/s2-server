@@ -39,7 +39,21 @@ TODO, to be completed on the first S2 machine:
 - [ ] Wiring checked ([02](02-assembly.md), "IPMI card"); the card's own LAN port on the
       management network.
 - [ ] Network: static IP address or DHCP reservation for the BMC, outside the DHCP
-      server's automatic range; record it with the machine.
+      server's automatic range; record it with the machine. A static address is set
+      in the web console, in this order, because the page stops answering once the
+      address changes:
+      1. Settings, DNS: Register BMC off (unless the site runs dynamic DNS); Domain
+         Setting Automatic on interface `DM_LAN1_v4` (Manual refuses an empty domain);
+         Domain Name Server Setting Manual with the site's DNS servers. Save.
+      2. Settings, Network, LAN1: Enable IPv4 DHCP off, IPv4 address, subnet mask and
+         gateway; IPv6 off. Save, then reach the card at the new address.
+
+      Not over Redfish: a `PATCH` of `IPv4StaticAddresses` on
+      `/redfish/v1/Managers/Self/EthernetInterfaces/eth0` is refused with `400
+      PropertyValueFormatError` for `FQDN` once DHCP has given the card a name with a
+      domain. Not from the host either: that needs in-band IPMI (see below). Check
+      afterwards over Redfish (`IPv4Addresses` shows `AddressOrigin: Static`, no IPv6
+      address).
 - [ ] IPv6 off on the card (web console, Settings, network settings). The card is
       managed over IPv4 only; with IPv6 on, it can take an IPv6 address by itself that
       nobody watches or filters.

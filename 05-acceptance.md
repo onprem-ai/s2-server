@@ -166,40 +166,17 @@ The machine has its final address first, also when it is still in another networ
 Two cases. Most machines run the whole platform themselves: steps 1 to 4. A machine that
 joins an existing control plane: step 1, then "Only an inference node" below.
 
-### 1. Check for changes first
+### 1. The newest release
 
-The platform is released often, and its installer changes independently of the releases.
-So before every install, find out what is current and whether these instructions still
-fit. `run.sh platform` does the comparison itself: it knows the release and the installer
-it was last checked against, and when either has changed it stops before it touches the
-machine. The review is yours:
-
-1. What is current: the output of the stopped step, or
-   `gh release list -R onprem-ai/platform`.
-2. Read what changed since the checked release (`CHECKED_RELEASE` in
-   [`scripts/provision-platform.sh`](scripts/provision-platform.sh)), in a checkout of
-   the platform repository:
-
-   ```sh
-   gh release view v<new> -R onprem-ai/platform          # operator notes; also every release in between
-   git diff v<checked> v<new> -- docs/guides/installation docs/architecture/installation.md release/install.sh
-   ```
-
-   Only the installer changed, not the release: compare with `origin/main` instead of
-   `v<new>`.
-
-3. Compare it with this section and with the script: install command and options,
-   requirements, ports, file paths and setting names, first setup, `doctor`.
-4. **Anything changed? Stop and tell the operator**, also when it looks harmless: what
-   changed, whether these instructions need adapting, and what you recommend (install the
-   new release, install the checked one with `S2_PLATFORM_RELEASE`, or wait). The operator
-   decides. Never adapt the install on the machine on your own.
-5. **Propose the update of this repository** in the same session, as a pull request: the
-   adapted instructions and the new `CHECKED_` values. When nothing needs adapting, the
-   new values alone. The machine record notes the release that was installed.
-
-After the operator's decision the step runs with `S2_PLATFORM_CHANGES_ACCEPTED=yes`
-(current release) or `S2_PLATFORM_RELEASE=<X.Y.Z>` (a named one).
+`run.sh platform` installs the newest release the release server names, and on a machine
+that already has the platform it updates it to that release, one step at a time
+(`onprem-ai-ctl update`, which goes back by itself when a step does not become healthy).
+The inference node is updated only on request: when it runs an older release than its
+control plane, the step fails and says so. Request the node's update on the control
+plane's Updates page (or `POST /api/v1/inference-nodes/request-software-update`), then run
+the step again. Run it again before delivery so the machine leaves on the newest release. Only when a specific
+release is wanted for a new install: `S2_PLATFORM_RELEASE=<X.Y.Z> bash ~/s2-scripts/run.sh
+platform`. The machine record notes the release.
 
 ### 2. Install
 

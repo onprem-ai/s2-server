@@ -105,6 +105,12 @@ if [ -n "$ADDRESS" ]; then
   bond_settings
   nmcli connection up bond0 >/dev/null
   sleep 3
+  # A running inference node keeps dialing the old address for its API gateway tunnel, so
+  # its models answer 503 (platform issue 250); a restart makes it take the new one.
+  if [ "$(systemctl is-active onprem-ai-inference-node 2>/dev/null)" = active ]; then
+    systemctl restart onprem-ai-inference-node
+    echo "inference node restarted, so its API gateway tunnel takes the new address"
+  fi
 fi
 for u in $(other_ethernet_profiles); do
   echo "removing the installer's profile: $(nmcli -g connection.id connection show "$u")"

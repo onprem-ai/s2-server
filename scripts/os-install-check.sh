@@ -10,7 +10,7 @@ pass() { printf 'PASS  %-38s %s\n' "$1" "$2"; }
 bad()  { printf 'FAIL  %-38s %s\n' "$1" "$2"; fail=$((fail+1)); }
 info() { printf 'INFO  %-38s %s\n' "$1" "$2"; }
 chk()  { if eval "$2"; then pass "$1" "$3"; else bad "$1" "$3"; fi; }
-for tool in lsblk findmnt awk grep rpm systemctl getenforce firewall-cmd blkid cryptsetup; do
+for tool in lsblk findmnt awk grep rpm systemctl getenforce firewall-cmd blkid; do
   command -v "$tool" >/dev/null || { echo "STOP: '$tool' is not installed; this is not a Rocky Linux 10 minimal install."; exit 98; }
 done
 . /etc/os-release

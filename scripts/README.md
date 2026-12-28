@@ -63,7 +63,8 @@ platform install, and creates the platform's first administrator:
 | `ops-password.sh <host name> --op-vault <vault>` | [04](../04-provisioning.md) Phase 1: the random password of the OS administrator `ops` (console and `sudo`), generated and stored before the install. Touches no machine | Short |
 | `disk-password.sh <host name> --op-vault <vault>` | [04](../04-provisioning.md) Phase 1, "Disk encryption": the random recovery passphrase of the encrypted disks, generated and stored before the install. Touches no machine | Short |
 | `os-kickstart.sh <host name> --release <x.y> [--raid0] [--ssh-key <file>] --serve <address> [--serve-on <ssh host>]` | [04](../04-provisioning.md) Phase 1, "The unattended install": fills `kickstart/rocky10.ks.in` for one machine and serves it to the Rocky Linux installer. With `--serve-on` it is served from another machine in the S2's network (install over the network, without a stick). The machine that boots it has both NVMe disks erased | Runs while the install runs (about 10 minutes) |
+| `accept-boot-cycles.sh <host name> <ssh target> <bmc address> --op-vault <vault> [--warm N] [--cold N]` | [05](../05-acceptance.md) "Boot cycles": warm reboots and power cycles through the IPMI card, the host checks after every boot; stops at the first GPU missing or new FAIL. Needs the scripts on the machine and the gpu-burn image (`run.sh gpu-thermal`) | About 4 minutes a cycle; unattended, but the SSH key must work without an unlock for the whole run |
 | `platform-admin.sh <host name> <ssh target> --op-vault <vault>` | [05](../05-acceptance.md) section 4, "First administrator": creates the platform user `admin`, password generated unseen and stored first | At once after `run.sh platform` |
 
-Hands-on tests (power loss, BMC power cycle, network failover) have no script: they
-need a person at the machine.
+Hands-on tests (power loss, network failover) have no script: they need a person at the
+machine. The BMC power cycles are part of `accept-boot-cycles.sh`.

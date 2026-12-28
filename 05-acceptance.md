@@ -13,7 +13,8 @@ question first: reseat, swap, or return the part (see [01 BOM](01-bom.md)).
 Order:
 
 1. **Attended, short:** GPU thermal (10 minutes), disk health (`smartctl`), power loss,
-   BMC power cycle, network failover, the host checks of section 2. Plus a **short
+   BMC power cycle, boot cycles (about 25 minutes), network failover, the host checks of
+   section 2. Plus a **short
    run of every long test**, so it is known to start and pass before nobody watches:
    `memtester 1G 1` (about a minute), gpu-burn for 60 seconds, the `fio` job on 1 GB.
 2. **Unattended, long**, one after the other in one script with a log per test:
@@ -30,7 +31,8 @@ dies after one minute costs the whole night.
 | GPU thermal | Both GPUs at full load for 10 minutes ([04](04-provisioning.md) Phase 6, "Verify under load") | Below 80 C, no thermal slowdown, fans ramp up and back down; `systemctl stop fan2go` sends both fans to full speed |
 | GPU stability | The GPU burn container below on both GPUs for 1 hour | No Xid in `dmesg`, both GPUs still listed, no `AER:` lines |
 | Disks | `smartctl -a /dev/nvme0` and `/dev/nvme1`; a `fio` write and read pass on the mirror (TODO: exact job) | No media errors on either disk; the mirror fully synced (`/proc/mdstat` all `[UU]`) before the test |
-| Power loss | Pull the power cord while idle, plug it back in | The machine powers on by itself (BIOS "Restore AC power loss"), opens its encrypted disks from the TPM with nobody typing, and comes back with both GPUs |
+| Power loss | Pull the power cord while idle, wait 30 s, plug it back in; then the host checks (section 2) | The machine powers on by itself (BIOS "Restore AC power loss"), opens its encrypted disks from the TPM with nobody typing, and comes back with both GPUs, each at its full PCIe generation under load. This is the hardest power-on: the power supply's standby is off too, which no BMC power cycle does |
+| Boot cycles | [scripts/accept-boot-cycles.sh](scripts/accept-boot-cycles.sh) from the operator's computer: 3 warm reboots, 3 power cycles through the IPMI card (60 s off), the host checks after every boot | No GPU missing, no new FAIL: no Xid or `AER:`, AER counters 0, every GPU at its full PCIe generation under load. A GPU that falls off the bus or keeps a slow link only after a power-on passes every load test, so only this finds it |
 | BMC | Power cycle through the BMC (`ipmitool ... chassis power cycle`), remote console during POST | The machine comes back; POST visible on the remote console |
 | Network failover | Pull each cable in turn during a ping ([04](04-provisioning.md) Phase 7) | At most a packet or two lost |
 
@@ -102,6 +104,8 @@ systemctl is-active nvidia-power-limit                   # active (04 Phase 3)
 systemctl is-active fan2go                                # machines with OS-controlled GPU fans (04 Phase 6)
 nvidia-smi topo -m                                        # how the GPUs connect (multi-GPU)
 dmesg | grep -iE 'NVRM: Xid|IO_PAGE_FAULT|AER:' | tail    # nothing
+cat /sys/bus/pci/devices/<gpu>/aer_dev_{correctable,nonfatal,fatal}   # every TOTAL_ERR_* 0
+nvidia-smi --query-gpu=index,pcie.link.gen.current,pcie.link.gen.max --format=csv   # during a short gpu-burn: current = max
 cat /proc/mdstat                                          # every array [UU], no resync running (04 Phase 1)
 systemctl is-active mdmonitor                             # Rocky Linux 10: active, with MAILADDR or PROGRAM set
 lsblk -sno TYPE "$(findmnt -no SOURCE /)" | tr '\n' ' '    # lvm crypt raid1 part disk ...: / is on the encrypted mirror (04 Phase 1)
@@ -131,8 +135,13 @@ lspci -tv | grep -iE 'nvidia|non-volatile|nvme'    # what shares the GPUs' root 
 ```
 
 Read the width (`x8`), not the speed: the speed drops to 2.5 GT/s at idle and comes
-back under load, also with ASPM off (check `pcie.link.gen.current` with
-`nvidia-smi` under load). The width does not change with load. A width below the slot
+back under load, also with ASPM off. The host checks read the speed under load
+(`pcie.link.gen.current` during a short gpu-burn): a GPU that **stays** at 2.5 GT/s
+under load trained a broken link at power-on, and such a GPU can fall off the bus
+(`Xid 79`) at the next model load. It shows up after some power-ons and not others, so
+the boot cycles of section 1 repeat them. Reseat the card; if it comes back, swap the
+two GPUs: the fault follows the card or stays with the slot. The width does not change
+with load. A width below the slot
 plan ([02](02-assembly.md#slot-plan)) has one of these causes, in order of likelihood:
 
 1. **A disk shares the GPU's lanes.** On many boards an M.2 slot takes lanes
